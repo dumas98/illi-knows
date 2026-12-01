@@ -33,7 +33,7 @@ Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright
 | `api/` | Express 5 + TypeScript API, Mongoose models, seed script |
 | `web/` | React + TypeScript + Vite frontend |
 | `shared/` | Enums and API types used by both |
-| `docs/` | [Build plan](docs/build-plan.md), [database schema](docs/database-schema.md), [ingestion contract](docs/ingestion-contract.md) for the Python extractor |
+| `docs/` | [Build plan](docs/build-plan.md), [database schema](docs/database-schema.md), [ingestion contract](docs/ingestion-contract.md) and [extractor plan](docs/extractor-plan.md) for the Python extractor |
 | `mock/` | The approved design mock |
 
 ## Design reference
