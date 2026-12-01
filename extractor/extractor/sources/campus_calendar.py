@@ -1,5 +1,7 @@
 """The university's master calendar (calendars.illinois.edu), "General Events": public iCal feed.
 
+Other calendars.illinois.edu calendars use the same format; see grainger_seminars.py.
+
 Times have no zone in this feed and are campus time. The ORGANIZER field is a staff member's email
 address, so it is never sent; the API uses the source name as the host instead.
 """
@@ -42,8 +44,11 @@ def location(raw: str) -> str | None:
     return None if name.lower() in NO_LOCATION else name
 
 
-def listings(data: bytes, now: datetime, days: int = 14) -> FeedResult:
-    result = FeedResult(source=dict(SOURCE))
+def listings(
+    data: bytes, now: datetime, days: int = 14, source: dict | None = None, skip_title: re.Pattern[str] | None = None
+) -> FeedResult:
+    """Listings from a calendars.illinois.edu feed. `source` and `skip_title` let other calendars reuse this."""
+    result = FeedResult(source=dict(source or SOURCE))
     stats = result.stats
     for event in read_events(data):
         stats["read"] += 1
@@ -59,7 +64,7 @@ def listings(data: bytes, now: datetime, days: int = 14) -> FeedResult:
         if SKIP_CATEGORIES.intersection(feed_categories):
             stats["skipped: exhibition, meeting or webinar"] += 1
             continue
-        if SKIP_TITLE.search(title):
+        if SKIP_TITLE.search(title) or (skip_title and skip_title.search(title)):
             stats["skipped: not a student event, or cancelled"] += 1
             continue
         raw_location = text(event, "LOCATION")

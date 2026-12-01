@@ -85,3 +85,11 @@ def test_sending_needs_a_key(monkeypatch, capsys):
     monkeypatch.delenv("INGEST_API_KEY", raising=False)
     assert cli.main(["run", "--source", "campus"]) == 2
     assert "INGEST_API_KEY" in capsys.readouterr().err
+
+
+def test_a_feed_that_is_not_a_calendar_is_reported_not_crashed(tmp_path, monkeypatch, capsys):
+    page = tmp_path / "page.ics"
+    page.write_text("<html><body>Sign in</body></html>")
+    monkeypatch.setattr(cli, "load_env", lambda: None)
+    assert cli.main(["run", "--source", "grainger", "--file", f"grainger={page}", "--dry-run"]) == 1
+    assert "grainger: couldn't read the feed" in capsys.readouterr().err

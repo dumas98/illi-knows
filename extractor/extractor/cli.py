@@ -89,8 +89,9 @@ def main(argv: list[str] | None = None) -> int:
     for name in args.source or list(SOURCES):
         try:
             result = collect(name, files, now, args.days)
-        except OSError as e:
-            print(f"\n{name}: couldn't read the feed: {e}", file=sys.stderr)
+        except (OSError, ValueError) as e:
+            # ValueError: the download wasn't an iCal file (an error page, a sign-in page).
+            print(f"\n{name}: couldn't read the feed: {str(e)[:200]}", file=sys.stderr)
             failed = True
             continue
         passed = []

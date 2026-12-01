@@ -98,6 +98,16 @@ https://calendars.illinois.edu/icalGmail/7.ics?hourOffset=0&timeZone=America%2FC
 - **Filters:** next 14 days; skip the categories `Meeting`, `Webinar`, and `Other` unless the title looks student-facing; skip exhibitions that run for weeks (30 of the 169 are exhibitions), "Office Hours", and "Deadline".
 - Some events appear in both feeds. The API's duplicate check flags them, and the reviewer keeps the one with the location.
 
+### 3b. Grainger seminars (no AI needed, added 2026-12-01)
+
+The engineering speaker series page, [grainger.illinois.edu/calendars/seminars](https://grainger.illinois.edu/calendars/seminars), is campus calendar 2995, with the same feed format as General Events:
+
+```
+https://calendars.illinois.edu/icalGmail/2995.ics?hourOffset=0&timeZone=America%2FChicago
+```
+
+It had 58 upcoming events, none of them in General Events, almost all "Seminar/Symposium" or "Lecture" (→ Talks). PhD final exams, prelims and defenses ("Final Exam: Jane Doe") are skipped: on Discover they read like class exams and name individual students. That left 22 seminars for the next two weeks. Other department calendars can be added the same way, as a few lines in `extractor/sources/`.
+
 ### 4. Instagram flyers
 
 Simplest legitimate flow, which works on day one: **a flyer folder.** Team members drop images into a shared folder (Google Drive, or `extractor/inbox/` while developing): Instagram screenshots, photos of posters around the Union and Grainger, saved flyers. The extractor reads every new image with the Lumen vision model, sends the listings with `dateFromImage: true`, and moves the file to `done/`.

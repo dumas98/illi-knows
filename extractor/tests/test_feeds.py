@@ -111,3 +111,23 @@ def test_campus_calendar_reads_campus_time_and_skips_what_isnt_for_students():
     assert concert["category"] == "Music"
     assert "location" not in concert
     assert game["category"] == "Sports"
+
+
+def test_grainger_seminars_reuse_the_campus_format_and_skip_phd_exams():
+    from extractor.sources import grainger_seminars
+
+    start = later(3).astimezone(CAMPUS_TZ).replace(hour=16, minute=0, second=0, tzinfo=None)
+    feed = calendar(
+        campus("g1", 'CAP Seminar Series: Phaedra Curlin, "Designing Secure Systems"', start,
+               category="Seminar/Symposium", location="2405 Siebel Center for Computer Science"),
+        campus("g2", "Final Exam: Jane Doe", start, category="Seminar/Symposium"),
+        campus("g3", "Prelim Exam: John Roe", start, category="Seminar/Symposium"),
+        campus("g4", "PhD Final Defense – Mashiat Hossain", start, category="Seminar/Symposium"),
+        campus("g5", "Dissertation Defense: Sam Poe", start, category="Seminar/Symposium"),
+    )  # fmt: skip
+    result = grainger_seminars.listings(feed, NOW, days=14)
+    assert result.source["name"] == "Grainger seminars"
+    assert [x.external_id for x in result.listings] == ["g1"]
+    seminar = result.listings[0].to_json()
+    assert seminar["category"] == "Talks"
+    assert seminar["location"] == "2405 Siebel Center for Computer Science"

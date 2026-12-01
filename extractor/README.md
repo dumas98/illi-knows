@@ -8,6 +8,7 @@ The plan and the reasoning behind each rule are in [docs/extractor-plan.md](../d
 |---|---|---|
 | `oneillinois` | [sources/oneillinois.py](extractor/sources/oneillinois.py) | OneIllinois's public iCal feed of student-organization events |
 | `campus` | [sources/campus_calendar.py](extractor/sources/campus_calendar.py) | The university's "General Events" calendar feed |
+| `grainger` | [sources/grainger_seminars.py](extractor/sources/grainger_seminars.py) | Grainger engineering seminars and speaker series ([grainger.illinois.edu/calendars/seminars](https://grainger.illinois.edu/calendars/seminars)), calendar 2995 |
 
 ## Set up
 
@@ -30,7 +31,7 @@ cp .env.example .env   # then fill in INGEST_API_KEY
 ```
 
 - `--dry-run` reads and filters but sends nothing. Add `--out listings.json` to see exactly what would be sent.
-- `--source oneillinois` or `--source campus` runs one source (repeatable).
+- `--source oneillinois`, `--source campus` or `--source grainger` runs one source (repeatable).
 - `--days 7` looks a week ahead instead of two.
 - `--file oneillinois=saved.ics` reads a saved feed instead of downloading it.
 
@@ -51,5 +52,5 @@ CI runs the same on Python 3.10 and 3.13. Tests build small feeds in code and ne
 - **Locations hidden by OneIllinois stay hidden.** Most OneIllinois events say "Sign in to download the location". The extractor never signs in; those listings carry the event's OneIllinois link instead.
 - **No personal data.** The campus calendar's organizer field is a staff member's email, so it isn't sent; the API shows the source name as the host.
 - **Times** go out as ISO 8601 in campus time with the right offset (`-06:00` in winter, `-05:00` in summer). All-day campus entries (mostly games without a start time) are skipped.
-- **Skipped as not student events:** club meetings, practices, rehearsals, exec and committee sessions, advising, weekly sessions, copies, cancelled events, exhibitions, webinars, office hours, deadlines, term dates, staff-only sessions, and away games.
+- **Skipped as not student events:** club meetings, practices, rehearsals, exec and committee sessions, advising, weekly sessions, copies, cancelled events, exhibitions, webinars, office hours, deadlines, term dates, staff-only sessions, away games, and PhD exams and defenses (listed by the student's name).
 - **Categories** come from a lookup table of each feed's own categories ([categories.py](extractor/categories.py)), then from words in the title. `freeFood` is set when the title or description mentions free food, pizza, or refreshments.
