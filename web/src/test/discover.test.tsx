@@ -120,7 +120,8 @@ describe('Discover page', () => {
     expect(last.searchParams.get('from')).toBe(campusMidnight(today).toISOString());
     expect(last.searchParams.get('to')).toBe(campusMidnight(addDaysKey(today, 1)).toISOString());
 
-    fireEvent.change(screen.getByLabelText('Found on'), { target: { value: 'instagram' } });
+    fireEvent.click(screen.getByLabelText('Found on'));
+    fireEvent.click(screen.getByRole('option', { name: 'Instagram' }));
     await waitFor(() => expect(eventCalls(fetchMock).at(-1)!.searchParams.get('source')).toBe('instagram'));
     fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
     await waitFor(() => expect(eventCalls(fetchMock).at(-1)!.search).toBe('?limit=50'));

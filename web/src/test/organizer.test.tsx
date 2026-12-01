@@ -146,12 +146,15 @@ describe('Create and edit', () => {
     expect(screen.getByText('Enter an event name.')).toBeTruthy();
 
     fireEvent.change(screen.getByLabelText('Event name'), { target: { value: 'Radio open house' } });
-    await waitFor(() => expect(document.querySelectorAll('datalist option').length).toBe(2));
-    fireEvent.change(screen.getByLabelText('Campus place'), { target: { value: 'the moon' } });
+    const place = screen.getByLabelText('Campus place');
+    fireEvent.change(place, { target: { value: 'the moon' } });
+    await waitFor(() => expect(screen.getByText(/No campus place matches/)).toBeTruthy());
     fireEvent.click(screen.getByRole('button', { name: 'Send for review' }));
     expect(screen.getByText(/Pick a place from the list/)).toBeTruthy();
 
-    fireEvent.change(screen.getByLabelText('Campus place'), { target: { value: 'main quad' } });
+    fireEvent.change(place, { target: { value: 'quad' } });
+    fireEvent.click(await screen.findByRole('option', { name: /Main Quad/ }));
+    expect((place as HTMLInputElement).value).toBe('Main Quad');
     fireEvent.change(screen.getByLabelText('Room or spot (optional)'), { target: { value: 'North lawn' } });
     fireEvent.click(screen.getByLabelText('Free to attend'));
     fireEvent.change(screen.getByLabelText('Price in dollars'), { target: { value: '4.5' } });
@@ -215,6 +218,6 @@ describe('Insights', () => {
     expect(screen.getByText(/40 more RSVPed earlier than that/)).toBeTruthy();
     expect(screen.getByRole('img', { name: /How people found this event: Instagram 60, Friends 71/ })).toBeTruthy();
     expect(screen.getByRole('img', { name: /Fall showcase, 131 RSVPs, 96 checked in/ })).toBeTruthy();
-    expect((screen.getByLabelText('Event') as HTMLSelectElement).value).toBe('e5');
+    expect(screen.getByLabelText('Event').textContent).toBe('Fall showcase');
   });
 });

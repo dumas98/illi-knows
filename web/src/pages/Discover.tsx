@@ -9,6 +9,7 @@ import { addDaysKey, campusMidnight, dayKey, weekLabel, weekStartKey } from '../
 import { WHENS, whenRange } from '../lib/when';
 import { useAllEvents, useEventPages, usePlaces } from '../queries';
 import { usePageTitle } from '../lib/usePageTitle';
+import { Select } from '../components/Menu';
 
 const VIEWS = [
   ['list', 'List'],
@@ -163,14 +164,12 @@ export function Discover() {
         <label htmlFor="discover-source" className="sr">
           Found on
         </label>
-        <select id="discover-source" value={source ?? ''} onChange={e => set({ source: e.target.value || undefined })}>
-          <option value="">All sources</option>
-          {SOURCE_KINDS.map(s => (
-            <option key={s} value={s}>
-              {SOURCE_LABELS[s]}
-            </option>
-          ))}
-        </select>
+        <Select
+          id="discover-source"
+          value={source ?? ''}
+          options={[{ value: '', label: 'All sources' }, ...SOURCE_KINDS.map(s => ({ value: s, label: SOURCE_LABELS[s] }))]}
+          onChange={v => set({ source: v || undefined })}
+        />
         <label className="check">
           <input type="checkbox" checked={free} onChange={e => set({ free: e.target.checked ? '1' : undefined })} /> Free only
         </label>

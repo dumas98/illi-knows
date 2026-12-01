@@ -6,6 +6,7 @@ import { SignInDialog } from '../auth/SignInDialog';
 import { initials } from '../lib/format';
 import { usePlanner, useReviewQueue } from '../queries';
 import { useToast } from '../toast-context';
+import { Select } from './Menu';
 
 function ViewAs() {
   const { demo } = useAuth();
@@ -19,17 +20,16 @@ function ViewAs() {
     toast(persona ? `Now viewing as ${persona.label}` : 'Now viewing the landing page as a guest');
   };
   return (
-    <label className="viewas">
-      <span>View as</span>
-      <select value={demo.persona ?? 'landing'} onChange={e => void change(e.target.value)}>
-        <option value="landing">Landing page</option>
-        {demo.personas.map(p => (
-          <option key={p.key} value={p.key}>
-            {p.label}
-          </option>
-        ))}
-      </select>
-    </label>
+    <div className="viewas">
+      <label htmlFor="view-as">View as</label>
+      <Select
+        id="view-as"
+        variant="compact"
+        value={demo.persona ?? 'landing'}
+        options={[{ value: 'landing', label: 'Landing page' }, ...demo.personas.map(p => ({ value: p.key, label: p.label }))]}
+        onChange={v => void change(v)}
+      />
+    </div>
   );
 }
 

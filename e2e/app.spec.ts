@@ -44,7 +44,9 @@ test('Denise RSVPs anonymously and finds it in her planner', async ({ page }) =>
   await page.goto('/');
   await viewAs(page, 'Denise, student');
   await page.goto('/discover?when=next-week');
-  const card = page.locator('.hcard').first();
+  // The seed already has Denise going to some events; pick one she isn't.
+  await page.locator('.hcard').first().waitFor();
+  const card = page.locator('.hcard').filter({ hasNot: page.locator('.going') }).first();
   const name = (await card.locator('h3').textContent())!;
   await card.click();
   await page.getByRole('button', { name: 'RSVP anonymously' }).click();

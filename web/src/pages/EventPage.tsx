@@ -8,6 +8,7 @@ import { catClass, fmtLongDay, fmtMonth, fmtDayNum, fmtPrice, fmtTime, initials 
 import { useAttendees, useEvent, usePlaces, useRsvp } from '../queries';
 import { useToast } from '../toast-context';
 import { usePageTitle } from '../lib/usePageTitle';
+import { Select } from '../components/Menu';
 
 const ICONS = {
   cal: (
@@ -173,24 +174,19 @@ export function RsvpPanel({ event }: { event: EventDetailDTO }) {
       {signedIn ? (
         <div className="field">
           <label htmlFor="remind">Remind me</label>
-          <select
+          <Select
             id="remind"
             value={viewer?.reminder ?? 'none'}
             disabled={busy}
-            onChange={e => {
-              const reminder = e.target.value as Reminder;
+            options={REMINDERS.map(r => ({ value: r, label: REMINDER_LABELS[r] }))}
+            onChange={v => {
+              const reminder = v as Reminder;
               update.mutate(
                 { reminder },
                 { onSuccess: () => toast(reminder === 'none' ? 'Reminder removed' : `We'll email you ${REMINDER_LABELS[reminder].toLowerCase()}`), onError: fail }
               );
             }}
-          >
-            {REMINDERS.map(r => (
-              <option key={r} value={r}>
-                {REMINDER_LABELS[r]}
-              </option>
-            ))}
-          </select>
+          />
         </div>
       ) : (
         <p className="hint">Anyone can browse. Sign in to RSVP, save it to your calendar, or get a reminder.</p>

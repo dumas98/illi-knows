@@ -98,7 +98,7 @@ describe('RSVP panel', () => {
     expect(screen.getByText('Going anonymously')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Cancel RSVP' })).toBeTruthy();
     expect((screen.getByLabelText('Keep my RSVP anonymous') as HTMLInputElement).checked).toBe(true);
-    expect((screen.getByLabelText('Remind me') as HTMLSelectElement).value).toBe('1d');
+    expect(screen.getByLabelText('Remind me').textContent).toBe('1 day before');
     expect(screen.getByRole('button', { name: 'Download calendar file again' })).toBeTruthy();
   });
 

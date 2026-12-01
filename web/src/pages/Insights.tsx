@@ -7,6 +7,7 @@ import { fmtDay } from '../lib/format';
 import { useInsights, useOrganizerEvents } from '../queries';
 import { SignInToOrganize } from './Organize';
 import { usePageTitle } from '../lib/usePageTitle';
+import { Select } from '../components/Menu';
 
 const pct = (part: number, whole: number) => (whole > 0 ? `${Math.round((part / whole) * 100)}%` : '–');
 
@@ -141,14 +142,15 @@ export function Insights() {
           <h1>Insights</h1>
           <div className="field on-dark">
             <label htmlFor="ins-event">Event</label>
-            <select id="ins-event" value={selectedId ?? ''} onChange={ev => navigate(`/insights/${ev.target.value}`)}>
-              {published.map(x => (
-                <option key={x.id} value={x.id}>
-                  {x.title} · {fmtDay(x.startsAt)}
-                </option>
-              ))}
-              {id && !published.some(x => x.id === id) && e && <option value={id}>{e.title}</option>}
-            </select>
+            <Select
+              id="ins-event"
+              value={selectedId ?? ''}
+              options={[
+                ...published.map(x => ({ value: x.id, label: x.title, hint: fmtDay(x.startsAt) })),
+                ...(id && !published.some(x => x.id === id) && e ? [{ value: id, label: e.title }] : [])
+              ]}
+              onChange={v => navigate(`/insights/${v}`)}
+            />
           </div>
         </div>
         <div className="tiles">

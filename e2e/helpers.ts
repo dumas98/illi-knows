@@ -3,7 +3,8 @@ import { expect, type Page } from '@playwright/test';
 
 /** Switches the demo "View as" menu and waits for the persona's home page. */
 export async function viewAs(page: Page, label: 'Landing page' | 'Denise, student' | 'Tim, organizer' | 'Alex, admin') {
-  await page.getByLabel('View as').selectOption({ label });
+  await page.getByLabel('View as').click();
+  await page.getByRole('option', { name: label }).click();
   if (label !== 'Landing page') await expect(page.getByText(`Now viewing as ${label}`)).toBeVisible();
 }
 

@@ -1,6 +1,6 @@
-import { useId, useState, type FormEvent, type ReactNode } from 'react';
+import { useId, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { CATEGORIES, type Category, type EventInput, type OrganizerEventDTO, type PlaceDTO, type TipInput } from '@illi-knows/shared';
+import { CATEGORIES, type Category, type PlaceKind, type EventInput, type OrganizerEventDTO, type PlaceDTO, type TipInput } from '@illi-knows/shared';
 import { useAuth } from '../auth/context';
 import { ApiError } from '../lib/api';
 import { addDaysKey, campusMinutes, dayKey } from '../lib/format';
@@ -8,6 +8,7 @@ import { useAddTip, useOrganizerEvent, usePlaces, useSaveEvent } from '../querie
 import { useToast } from '../toast-context';
 import { usePageTitle } from '../lib/usePageTitle';
 import { SignInToOrganize, StatusPill } from './Organize';
+import { Combobox, Select } from '../components/Menu';
 
 interface FormState {
   title: string;
@@ -26,6 +27,19 @@ interface FormState {
   price: string;
   priceNote: string;
 }
+
+const PLACE_KIND_LABELS: Record<PlaceKind, string> = {
+  building: 'Building',
+  residence: 'Housing',
+  library: 'Library',
+  venue: 'Venue',
+  recreation: 'Recreation',
+  quad: 'Quad',
+  green: 'Green',
+  field: 'Field'
+};
+
+const KIND_ORDER: PlaceKind[] = ['venue', 'library', 'recreation', 'quad', 'green', 'field', 'building', 'residence'];
 
 type Errors = Partial<Record<keyof EventInput | 'hostName' | 'form', string>>;
 
@@ -107,6 +121,14 @@ function FormBody({ event, today, mode = 'event' }: { event?: OrganizerEventDTO;
   const addTip = useAddTip();
   const tip = mode === 'tip';
   const pending = save.isPending || addTip.isPending;
+  const placeOptions = useMemo(
+    () =>
+      [...(places.data ?? [])]
+        // Before anything is typed, the list starts with likely event spots and ends with housing.
+        .sort((a, b) => KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind) || a.name.localeCompare(b.name))
+        .map(p => ({ value: p.key, label: p.name, hint: PLACE_KIND_LABELS[p.kind] })),
+    [places.data]
+  );
   const ids = useId();
   const id = (name: string) => `${ids}-${name}`;
   const [f, setF] = useState<FormState>(() => initialState(event, me?.organizations[0]?.id ?? '', today));
@@ -223,22 +245,19 @@ function FormBody({ event, today, mode = 'event' }: { event?: OrganizerEventDTO;
           </Field>
         ) : (
           <Field id={id('host')} label="Hosted by" error={errors.organizationId}>
-            <select id={id('host')} value={f.organizationId} onChange={e => set('organizationId', e.target.value)}>
-              {me?.organizations.map(o => (
-                <option key={o.id} value={o.id}>
-                  {o.name}
-                </option>
-              ))}
-              <option value="">{me?.name ?? 'Me'} (just me)</option>
-            </select>
+            <Select
+              id={id('host')}
+              value={f.organizationId}
+              options={[
+                ...(me?.organizations ?? []).map(o => ({ value: o.id, label: o.name })),
+                { value: '', label: me?.name ?? 'Me', hint: 'Just me' }
+              ]}
+              onChange={v => set('organizationId', v)}
+            />
           </Field>
         )}
         <Field id={id('category')} label="Category" error={errors.category}>
-          <select id={id('category')} value={f.category} onChange={e => set('category', e.target.value as Category)}>
-            {CATEGORIES.map(c => (
-              <option key={c}>{c}</option>
-            ))}
-          </select>
+          <Select id={id('category')} value={f.category} options={CATEGORIES.map(c => ({ value: c, label: c }))} onChange={v => set('category', v as Category)} />
         </Field>
       </div>
 
@@ -285,22 +304,16 @@ function FormBody({ event, today, mode = 'event' }: { event?: OrganizerEventDTO;
       ) : (
         <div className="two">
           <Field id={id('place')} label="Campus place" error={errors.placeKey} hint="Start typing a building, hall, or quad.">
-            <input
+            <Combobox
               id={id('place')}
-              type="text"
-              list={id('places')}
               value={f.placeName}
+              options={placeOptions}
               placeholder="Illini Union"
-              autoComplete="off"
-              aria-invalid={!!errors.placeKey}
-              aria-describedby={describedBy('placeKey', true)}
-              onChange={e => set('placeName', e.target.value)}
+              invalid={!!errors.placeKey}
+              describedBy={describedBy('placeKey', true)}
+              onChange={v => set('placeName', v)}
+              empty={'No campus place matches. Tick "Not on the campus map" to type your own.'}
             />
-            <datalist id={id('places')}>
-              {(places.data ?? []).map(p => (
-                <option key={p.id} value={p.name} />
-              ))}
-            </datalist>
           </Field>
           <Field id={id('detail')} label="Room or spot (optional)" error={errors.locationDetail}>
             <input id={id('detail')} type="text" value={f.locationDetail} maxLength={120} placeholder="Room 210" onChange={e => set('locationDetail', e.target.value)} />
