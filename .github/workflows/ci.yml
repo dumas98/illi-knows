@@ -50,3 +50,24 @@ jobs:
             playwright-report/
             test-results/
           retention-days: 7
+
+  extractor:
+    # The Python event extractor: lint and tests on the oldest and newest supported Python.
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ['3.9', '3.12']
+    defaults:
+      run:
+        working-directory: extractor
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: extractor/pyproject.toml
+      - run: pip install -e '.[dev]'
+      - run: ruff check .
+      - run: ruff format --check .
+      - run: pytest -q

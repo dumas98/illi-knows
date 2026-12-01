@@ -33,6 +33,7 @@ Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright
 | `api/` | Express 5 + TypeScript API, Mongoose models, seed script |
 | `web/` | React + TypeScript + Vite frontend |
 | `shared/` | Enums and API types used by both |
+| `extractor/` | Python event extractor: reads the OneIllinois and campus calendar feeds and sends listings to the review queue. See [extractor/README.md](extractor/README.md) |
 | `docs/` | [Build plan](docs/build-plan.md), [database schema](docs/database-schema.md), [ingestion contract](docs/ingestion-contract.md) and [extractor plan](docs/extractor-plan.md) for the Python extractor |
 | `mock/` | The approved design mock |
 

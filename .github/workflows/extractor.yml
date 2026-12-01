@@ -1,0 +1,43 @@
+name: Extractor
+
+# Reads the OneIllinois and campus calendar feeds and sends listings to the live review queue.
+# Manual for now: Actions → Extractor → Run workflow. Add a schedule once the review queue can
+# approve a whole source at once (sprint E2), or the daily listings will pile up.
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Read and filter only, send nothing
+        type: boolean
+        default: true
+      days:
+        description: Days ahead to look
+        default: '14'
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: extractor
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: extractor/pyproject.toml
+      - run: pip install .
+      - name: Run
+        env:
+          ILLI_KNOWS_API: https://illi-knows-api.onrender.com
+          INGEST_API_KEY: ${{ secrets.INGEST_API_KEY }}
+          DAYS: ${{ inputs.days }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          if [ "$DRY_RUN" = "true" ]; then extra="--dry-run"; else extra=""; fi
+          python -m extractor run --days "$DAYS" $extra

@@ -15,7 +15,7 @@ Every source goes through the same five steps. Only step 1 differs per source.
 ```
 
 - **RawItem** is the common shape: whatever the source, the rest of the pipeline sees text plus optional images plus a stable id.
-- **Skip seen** keeps a small local state file (SQLite or JSON) of content hashes. Re-running the extractor costs nothing for things it has already read, and the API's `externalId` rule means a re-send only updates a listing that's still waiting for review.
+- **Skip seen** matters once a source costs money to read (flyers and emails, from E3): keep a small state file (SQLite or JSON) of content hashes so the model never reads the same item twice. The feeds (E1) don't need it: parsing is free, and the API's `externalId` rule means a re-send only updates a listing that's still waiting for review.
 - **Extract** returns zero, one, or many events per item: a newsletter email can hold ten events, and a sublease post holds none.
 - **Send** reads the API's per-listing results (`created`, `updated`, `unchanged`, `invalid`) and logs the invalid ones with their errors.
 
@@ -241,19 +241,40 @@ Before trusting it, collect about 30 real items: 20 flyers and 10 emails, includ
 
 ## Where it runs
 
-- **Code:** an `extractor/` folder in this repository, managed with `uv` (`pyproject.toml`), checked with `ruff` and `pytest`. Tests use saved sample files, never live sites.
+- **Code:** the [`extractor/`](../extractor/README.md) folder: a Python package (`pyproject.toml`, Python 3.9+, only dependency `icalendar`), checked with `ruff` and `pytest` in CI on Python 3.9 and 3.12. Tests build small feeds in code and never download anything.
 - **Settings:** environment variables `ILLI_KNOWS_API`, `INGEST_API_KEY`, `LUMEN_API_KEY`, optionally `EXTRACTOR_MODEL`, plus the inbox credentials. Never commit them. Locally they live in `extractor/.env` (ignored by git); for scheduled runs they are GitHub Actions secrets (`LUMEN_API_KEY` is already set).
-- **Schedule:** a GitHub Actions workflow a few times a day (exact timing doesn't matter for ingestion), plus `python -m extractor run` by hand before a demo.
+- **Schedule:** the `Extractor` GitHub Actions workflow, run by hand for now (Actions → Extractor → Run workflow; a dry run unless unticked). Add a daily schedule after E2's "approve all from a source", or the daily listings will pile up. `python -m extractor run` works locally too.
 
 ## Sprints
 
 | # | Scope | Done when |
 |---|---|---|
-| E1 | Skeleton (`RawItem`, state file, ingest client, `run` command) + OneIllinois and campus calendar feeds with filters, category table, and clean-up | About 300 real club and campus events for the next two weeks appear in the review queue, sorted into our categories |
+| E1 ✓ | Skeleton (listing format, ingest client, `run` command) + OneIllinois and campus calendar feeds with filters, category table, and clean-up | About 300 real club and campus events for the next two weeks appear in the review queue, sorted into our categories |
 | E2 | API: "location on the source page" and "approve all from a source" | OneIllinois events show "Location on OneIllinois", and an admin can approve a day's feed in one step |
 | E3 | Flyer folder + Lumen vision extraction + eval set of 20 flyers | A dropped Instagram screenshot shows up in review with the right date, place, category, and free-food tag |
 | E4 | Email inbox (IMAP), multi-event emails, attachments | A forwarded newsletter becomes several listings |
 | E5 | "Submit a flyer" in the app, or Instagram business discovery; venue pages if still needed | Club posts arrive without anyone saving screenshots |
+
+### E1 result (2026-12-01)
+
+Run against the local API with the live feeds:
+
+| | OneIllinois | Campus calendar |
+|---|---|---|
+| Read | 8,196 | 1,256 |
+| In the next 14 days | 985 | 156 with a start time (210 all-day entries skipped, mostly games) |
+| Skipped as not student events | 676 (416 meeting or training category, 260 by title) | 59 (37 exhibitions, meetings or webinars; 14 office hours, deadlines, term dates, staff-only or cancelled; 8 away games) |
+| **Sent** | **309** | **97** |
+| Category from the table / from title words | 296 / 13 | 86 / 11 |
+| Free food | 4 | 6 |
+| Flagged `location_missing` by the API | 301 (hidden by OneIllinois) | 48 (place names the API's building list doesn't know) |
+
+What came up while building it:
+- **Away games** ("Illini Women's Basketball at Wisconsin", "Dallas, Texas") and **staff-only sessions** are in the campus feed, so both are skipped.
+- **The campus feed's `ORGANIZER` is a staff email.** It's never sent.
+- **Two API bugs, fixed:** re-sending a listing whose location doesn't match a building crashed (MongoDB "conflict at 'location'"), and a room description over 120 characters failed the whole batch. Now one bad listing is reported as `invalid` and the rest still go through.
+- **The API logged the `X-Api-Key` header.** Keys and sign-in tokens are now redacted from request logs. Rotate `INGEST_API_KEY` on Render if the logs were ever shared.
+- 48 campus locations didn't match a building. Adding aliases for the most common ones to the API's place list would put many of them on the map.
 
 ## API follow-ups this will need
 

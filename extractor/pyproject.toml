@@ -1,0 +1,26 @@
+[project]
+name = "illi-knows-extractor"
+version = "0.1.0"
+description = "Reads campus event feeds and sends listings to the Illi-Knows review queue."
+requires-python = ">=3.9"
+dependencies = ["icalendar>=6.0"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0", "ruff>=0.6"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["extractor", "extractor.sources"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py39"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

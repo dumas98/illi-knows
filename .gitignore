@@ -13,6 +13,9 @@ ui-debug.log
 .firebase/
 __pycache__/
 .venv/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
 !web/.env.production
 
 # Playwright
