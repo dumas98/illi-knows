@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { categoryLabel, type EventSummaryDTO } from '@illi-knows/shared';
-import { catClass, dayKey, fmtDayNum, fmtLongDay, fmtMonth, fmtPrice, fmtTime, relativeDay } from '../lib/format';
+import { catClass, dayKey, fmtDayNum, fmtLongDay, fmtMonth, fmtPrice, fmtTime, relativeDay, whereText } from '../lib/format';
 
 function EventCard({ event }: { event: EventSummaryDTO }) {
   const sameDay = dayKey(event.startsAt) === dayKey(event.endsAt);
@@ -20,7 +20,7 @@ function EventCard({ event }: { event: EventSummaryDTO }) {
         </span>
         <h3>{event.title}</h3>
         <span className="host">
-          {event.host.name} · {event.locationText || 'Location to be announced'}
+          {event.host.name} · {whereText(event)}
         </span>
         <span className="foot">
           <span>{event.goingCount} going</span>

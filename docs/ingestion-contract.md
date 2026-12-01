@@ -74,6 +74,7 @@ Each source is created the first time it sends, then reused. Its last run (time 
 | `price` | no | `{ "isFree": false, "amountCents": 800, "note": "Pay at the door" }`. Defaults to free |
 | `freeFood` | no | `true` when food is served at no cost. Shown as a "Free food" tag and filter. Defaults to `false` |
 | `url` | no | Link back to the post or calendar entry |
+| `locationAtSource` | no | `true` when the source shows the location only to signed-in people (OneIllinois). With `url` and no `location`, the listing isn't flagged `location_missing`; the site shows "Location on OneIllinois" linking to `url` |
 | `dateFromImage` | no | `true` when the date was read from an image. Flags it for a second look |
 | `maybeNotEvent` | no | `true` when the extractor isn't sure it's an event (a sublease post, a giveaway). Flags it |
 

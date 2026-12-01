@@ -4,7 +4,7 @@ import { categoryLabel, EVENT_STATUS_LABELS, REMINDER_LABELS, REMINDERS, SOURCE_
 import { useAuth } from '../auth/context';
 import { CampusMap } from '../components/CampusMap';
 import { API_URL, ApiError } from '../lib/api';
-import { catClass, fmtLongDay, fmtMonth, fmtDayNum, fmtPrice, fmtTime, initials } from '../lib/format';
+import { catClass, fmtLongDay, fmtMonth, fmtDayNum, fmtPrice, fmtTime, initials, locationSite, whereText } from '../lib/format';
 import { useAttendees, useEvent, usePlaces, useRsvp } from '../queries';
 import { useToast } from '../toast-context';
 import { usePageTitle } from '../lib/usePageTitle';
@@ -219,6 +219,7 @@ export function EventPage() {
   }
 
   const e = event.data;
+  const site = locationSite(e);
   const copyLink = () => {
     const done = () => toast('Link copied');
     if (navigator.clipboard) navigator.clipboard.writeText(window.location.href).then(done, done);
@@ -296,7 +297,18 @@ export function EventPage() {
                 <p className="maphint">{e.locationText}</p>
               </>
             ) : (
-              <p className="muted">This event isn&apos;t on the map yet. {e.locationText || 'The host has not shared a location.'}</p>
+              <p className="muted">
+                {site && e.source.url ? (
+                  <>
+                    {site} shows this location only to signed-in students.{' '}
+                    <a href={e.source.url} target="_blank" rel="noopener noreferrer">
+                      See it on {site}
+                    </a>
+                  </>
+                ) : (
+                  <>This event isn&apos;t on the map yet. {e.locationText || 'The host has not shared a location.'}</>
+                )}
+              </p>
             )}
           </section>
         </div>
@@ -313,7 +325,13 @@ export function EventPage() {
           <div className="fact">
             {ICONS.pin}
             <span>
-              {e.locationText || 'Location to be announced'}
+              {site && e.source.url ? (
+                <a href={e.source.url} target="_blank" rel="noopener noreferrer">
+                  {whereText(e)}
+                </a>
+              ) : (
+                whereText(e)
+              )}
               <span>{categoryLabel(e.category)}</span>
             </span>
           </div>

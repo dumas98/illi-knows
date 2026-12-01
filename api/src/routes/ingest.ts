@@ -43,6 +43,7 @@ const Listing = z
       .optional(),
     freeFood: z.boolean().optional(),
     url: z.url().max(500).optional(),
+    locationAtSource: z.boolean().optional(),
     dateFromImage: z.boolean().optional(),
     maybeNotEvent: z.boolean().optional()
   })
@@ -88,7 +89,9 @@ export function ingestRouter({ apiKey }: { apiKey?: string }): Router {
 
       const place = await matchPlace(l.location);
       const flags: { code: FlagCode; message: string; relatedEvent?: Types.ObjectId }[] = [];
-      if (!place) flags.push({ code: 'location_missing', message: l.location ? `Couldn't find "${l.location}" on the campus map` : 'Location missing' });
+      // A location the source only shows to signed-in people isn't missing: the event links to it.
+      const atSource = !l.location && l.locationAtSource && l.url;
+      if (!place && !atSource) flags.push({ code: 'location_missing', message: l.location ? `Couldn't find "${l.location}" on the campus map` : 'Location missing' });
       const duplicate = await findDuplicate({ title: l.title, startsAt, place: place?.id, exclude: existing?._id });
       if (duplicate) flags.push({ code: 'possible_duplicate', message: `Possible duplicate of ${duplicate.title}`, relatedEvent: duplicate.id });
       if (l.dateFromImage) flags.push({ code: 'date_from_image', message: 'Date was read from an image. Check it.' });

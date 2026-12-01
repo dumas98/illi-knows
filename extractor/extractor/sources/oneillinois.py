@@ -58,7 +58,8 @@ def listings(data: bytes, now: datetime, days: int = 14) -> FeedResult:
         description = DETAILS_FOOTER.sub("", text(event, "DESCRIPTION"))
         category = cats.from_oneillinois(feed_categories)
         stats["category from table" if category else "category from title words"] += 1
-        place = location(text(event, "LOCATION"))
+        raw_location = text(event, "LOCATION")
+        place = location(raw_location)
         if place is None:
             stats["location hidden or missing"] += 1
         organizer = event.get("ORGANIZER")
@@ -74,6 +75,7 @@ def listings(data: bytes, now: datetime, days: int = 14) -> FeedResult:
             host_name=organizer.params.get("CN") if organizer is not None else None,
             url=text(event, "URL") or None,
             free_food=cats.has_free_food(title, description),
+            location_at_source=bool(HIDDEN_LOCATION.search(raw_location)),
         )
         stats["free food"] += listing.free_food
         result.listings.append(listing)

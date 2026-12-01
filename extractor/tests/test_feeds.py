@@ -58,11 +58,13 @@ def test_oneillinois_keeps_public_events_and_skips_internal_ones():
     assert social["description"] == "Live band and free pizza."
     assert social["freeFood"] is True
     assert "location" not in social  # hidden behind sign-in: never fetched
+    assert social["locationAtSource"] is True
     assert social["url"] == "https://one.illinois.edu/rsvp?id=a1"
     assert social["startsAt"] == start.astimezone(CAMPUS_TZ).isoformat()
 
     quad = result.listings[1].to_json()
     assert quad["location"] == "Anniversary Plaza"
+    assert "locationAtSource" not in quad
     assert quad["category"] == "Arts"  # club-name category ignored; "dance" in the title
 
 

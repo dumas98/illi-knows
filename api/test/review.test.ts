@@ -200,6 +200,11 @@ describe('Ingestion', () => {
     expect(first.results[0]!.result).toBe('created');
     const moved = (await ingest({ source: src, listings: [listing({ externalId: 'oi-1', title: 'Winter swing social', location: 'Somewhere off campus' })] })).body as IngestResponse;
     expect(moved.results[0]).toMatchObject({ result: 'updated', flags: ['location_missing'] });
+    const hidden = (await ingest({ source: src, listings: [listing({ externalId: 'oi-1', title: 'Winter swing social', location: undefined, locationAtSource: true, url: 'https://one.illinois.edu/rsvp?id=1' })] })).body as IngestResponse;
+    expect(hidden.results[0]).toMatchObject({ result: 'updated', flags: [] });
+    const noLink = (await ingest({ source: src, listings: [listing({ externalId: 'oi-1', title: 'Winter swing social', location: undefined, locationAtSource: true })] })).body as IngestResponse;
+    expect(noLink.results[0]!.flags).toEqual(['location_missing']);
+    await ingest({ source: src, listings: [listing({ externalId: 'oi-1', title: 'Winter swing social', location: 'Somewhere off campus' })] });
     const e = await Event.findById(first.results[0]!.eventId).lean();
     expect(e!.location).toEqual({ text: 'Somewhere off campus' });
 

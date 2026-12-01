@@ -24,7 +24,7 @@ function event(id: string, title: string, startsAt: string, hours = 2, extra: Pa
     host: { name: 'Campus Radio', organizationId: null },
     price: { isFree: true, amountCents: null, note: null },
     freeFood: false,
-    source: { kind: 'organizer', handle: null },
+    source: { kind: 'organizer', handle: null, url: null },
     goingCount: 12,
     viewer: null,
     ...extra

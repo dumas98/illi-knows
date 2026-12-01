@@ -37,7 +37,7 @@ interface Named {
 
 interface LeanReviewEvent extends Omit<LeanOrganizerEvent, 'review' | 'createdBy' | 'source'> {
   createdBy?: Named | null;
-  source?: { kind?: string | null; handle?: string | null; feed?: Named | null } | null;
+  source?: { kind?: string | null; handle?: string | null; url?: string | null; feed?: Named | null } | null;
   review?: {
     note?: string | null;
     flags?: { code: string; message?: string | null; relatedEvent?: Named | null }[] | null;
@@ -60,7 +60,7 @@ export function toReviewItem(e: LeanReviewEvent, now = new Date()): ReviewItemDT
   const last = e.review?.history?.at(-1);
   return {
     ...toOrganizerEvent(
-      { ...e, createdBy: e.createdBy?._id ?? null, source: e.source ? { kind: e.source.kind, handle: e.source.handle } : null, review: e.review } as LeanOrganizerEvent,
+      { ...e, createdBy: e.createdBy?._id ?? null, source: e.source ? { kind: e.source.kind, handle: e.source.handle, url: e.source.url } : null, review: e.review } as LeanOrganizerEvent,
       now
     ),
     reviewNote: e.review?.note ?? null,

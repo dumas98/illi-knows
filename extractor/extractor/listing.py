@@ -34,6 +34,8 @@ class Listing:
     host_name: str | None = None
     url: str | None = None
     free_food: bool = False
+    # The source shows the location only to signed-in people; the API links to `url` instead.
+    location_at_source: bool = False
 
     def to_json(self) -> dict[str, Any]:
         """The listing as the API expects it, with text cut to the API's limits."""
@@ -55,6 +57,8 @@ class Listing:
             out["url"] = self.url
         if self.free_food:
             out["freeFood"] = True
+        if self.location_at_source and "url" in out and "location" not in out:
+            out["locationAtSource"] = True
         return out
 
 

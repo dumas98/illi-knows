@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import type { EventDetailDTO, EventSummaryDTO, MeDTO, PlannerDTO } from '@illi-knows/shared';
 import { AuthContext, type AuthContextValue } from '../auth/context';
+import { whereText } from '../lib/format';
 import { EventPage, RsvpPanel } from '../pages/EventPage';
 import { PlannerBody } from '../pages/Planner';
 import { ToastProvider } from '../ToastProvider';
@@ -68,7 +69,7 @@ function summary(id: string, title: string, day: number, extra: Partial<EventSum
     host: { name: 'Campus Radio', organizationId: null },
     price: { isFree: false, amountCents: 800, note: 'Pay at the door' },
     freeFood: false,
-    source: { kind: 'organizer', handle: null },
+    source: { kind: 'organizer', handle: null, url: null },
     goingCount: 120,
     viewer: null,
     ...extra
@@ -152,6 +153,45 @@ describe('Event page', () => {
     await waitFor(() => expect(screen.getByText('Attendees (120)')).toBeTruthy());
     await waitFor(() => expect(screen.getByText('and 119 more')).toBeTruthy());
     expect(screen.getByText(/You're counted anonymously/)).toBeTruthy();
+  });
+});
+
+describe('Event page location', () => {
+  it('links to OneIllinois when the location is only shown there', async () => {
+    const hidden: EventDetailDTO = {
+      ...detail(null),
+      place: null,
+      locationText: '',
+      locationDetail: null,
+      source: { kind: 'event_board', handle: null, url: 'https://one.illinois.edu/rsvp?id=491418' }
+    };
+    vi.stubGlobal('fetch', vi.fn((url: string) => jsonResponse(url.includes('/attendees') ? { total: 0, shown: [] } : url.includes('/api/events/e1') ? hidden : [])));
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={['/events/e1']}>
+          <ToastProvider>
+            <AuthContext.Provider value={authValue(false)}>
+              <Routes>
+                <Route path="/events/:id" element={<EventPage />} />
+              </Routes>
+            </AuthContext.Provider>
+          </ToastProvider>
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+    const link = await screen.findByRole('link', { name: 'Location on OneIllinois' });
+    expect(link.getAttribute('href')).toBe('https://one.illinois.edu/rsvp?id=491418');
+    expect(screen.getByText(/OneIllinois shows this location only to signed-in students/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'See it on OneIllinois' }).getAttribute('target')).toBe('_blank');
+  });
+
+  it('describes where an event is in one line', () => {
+    const base = { locationText: '', source: { url: null as string | null } };
+    expect(whereText({ ...base, locationText: 'Illini Union, Room 314' })).toBe('Illini Union, Room 314');
+    expect(whereText({ ...base, source: { url: 'https://one.illinois.edu/rsvp?id=1' } })).toBe('Location on OneIllinois');
+    expect(whereText({ ...base, source: { url: 'https://calendars.illinois.edu/detail/7?key=1' } })).toBe('Location to be announced');
+    expect(whereText({ ...base, source: { url: 'not a url' } })).toBe('Location to be announced');
   });
 });
 

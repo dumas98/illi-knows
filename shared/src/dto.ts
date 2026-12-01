@@ -46,7 +46,8 @@ export interface EventSummaryDTO {
   price: { isFree: boolean; amountCents: number | null; note: string | null };
   /** Food is served (free to attendees). A tag that works with any category. */
   freeFood: boolean;
-  source: { kind: SourceKind; handle: string | null };
+  /** url: the original listing (an OneIllinois event page, a calendar entry, a post). */
+  source: { kind: SourceKind; handle: string | null; url: string | null };
   goingCount: number;
   viewer: ViewerRsvpDTO | null;
 }
@@ -266,6 +267,8 @@ export interface IngestListing {
   /** Free food is served. */
   freeFood?: boolean;
   url?: string;
+  /** The source shows the location only to signed-in people (OneIllinois). With `url`, it isn't flagged as missing. */
+  locationAtSource?: boolean;
   /** The date was read from an image (OCR), so a reviewer should double-check it. */
   dateFromImage?: boolean;
   /** The extractor isn't sure this is an event. */

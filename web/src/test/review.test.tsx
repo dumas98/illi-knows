@@ -32,7 +32,7 @@ function item(id: string, title: string, extra: Partial<ReviewItemDTO> = {}): Re
     host: { name: 'Acoustic Club', organizationId: null },
     price: { isFree: true, amountCents: null, note: null },
     freeFood: false,
-    source: { kind: 'instagram', handle: '@acousticclub' },
+    source: { kind: 'instagram', handle: '@acousticclub', url: null },
     goingCount: 0,
     viewer: null,
     status: 'in_review',
@@ -55,7 +55,7 @@ const QUEUE: ReviewQueueDTO = {
   tab: 'pending',
   items: [
     item('q1', 'Open mic nite', { flags: [{ code: 'possible_duplicate', message: 'Possible duplicate of Open mic night', relatedEvent: { id: 'e9', title: 'Open mic night' } }] }),
-    item('q2', 'Yoga on the quad', { from: 'Event board, Campus events calendar', source: { kind: 'event_board', handle: null } })
+    item('q2', 'Yoga on the quad', { from: 'Event board, Campus events calendar', source: { kind: 'event_board', handle: null, url: null } })
   ],
   counts: { pending: 2, approved: 5, changes_requested: 1, rejected: 0 }
 };

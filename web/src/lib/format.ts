@@ -112,3 +112,22 @@ export function timeAgo(iso: string, now: number): string {
   if (abs < 86_400) return rtf.format(Math.round(s / 3600), 'hour');
   return rtf.format(Math.round(s / 86_400), 'day');
 }
+
+/** Sites that show an event's location only to signed-in students, by host. */
+const LOCATION_SITES: Record<string, string> = { 'one.illinois.edu': 'OneIllinois' };
+
+/** The site to send students to for the location, when the event has none of its own (OneIllinois hides most). */
+export function locationSite(e: { locationText: string; source: { url: string | null } }): string | null {
+  if (e.locationText || !e.source.url) return null;
+  try {
+    return LOCATION_SITES[new URL(e.source.url).hostname] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** One line for where the event is: its location, where to find it, or "to be announced". */
+export function whereText(e: { locationText: string; source: { url: string | null } }): string {
+  const site = locationSite(e);
+  return e.locationText || (site ? `Location on ${site}` : 'Location to be announced');
+}

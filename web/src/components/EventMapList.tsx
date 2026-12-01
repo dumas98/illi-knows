@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { categoryLabel, type EventSummaryDTO, type PlaceDTO } from '@illi-knows/shared';
-import { catClass, fmtDay, fmtPrice, fmtTime } from '../lib/format';
+import { catClass, fmtDay, fmtPrice, fmtTime, whereText } from '../lib/format';
 import { CampusMap } from './CampusMap';
 
 function EventRow({ event, n, on, onHover, foot }: { event: EventSummaryDTO; n: number; on: boolean; onHover: (id: string | null) => void; foot?: (e: EventSummaryDTO) => ReactNode }) {
@@ -23,7 +23,7 @@ function EventRow({ event, n, on, onHover, foot }: { event: EventSummaryDTO; n: 
           {fmtDay(event.startsAt)} · {fmtTime(event.startsAt)}
         </span>
         <h3>{event.title}</h3>
-        <span className="host">{event.locationText || 'Location to be announced'}</span>
+        <span className="host">{whereText(event)}</span>
         <span className="foot">
           {foot ? (
             foot(event)

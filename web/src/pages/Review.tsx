@@ -4,7 +4,7 @@ import { categoryLabel, REVIEW_TAB_LABELS, REVIEW_TABS, type EventSummaryDTO, ty
 import { useAuth } from '../auth/context';
 import { EventMapList } from '../components/EventMapList';
 import { LoadState } from '../components/LoadState';
-import { catClass, fmtDay, fmtDayNum, fmtMonth, fmtTime, timeAgo } from '../lib/format';
+import { catClass, fmtDay, fmtDayNum, fmtMonth, fmtTime, timeAgo, whereText } from '../lib/format';
 import { useApproveAll, useBulkReopen, useFeedQueue, usePlaces, useReviewDecision, useReviewQueue, useSources } from '../queries';
 import { useToast } from '../toast-context';
 import { SignInToOrganize, StatusPill } from './Organize';
@@ -240,7 +240,7 @@ function QueueRow({ item }: { item: ReviewItemDTO }) {
           {item.freeFood && <span className="foodtag">Free food</span>}
         </div>
         <span className="small muted">
-          {fmtDay(item.startsAt)}, {fmtTime(item.startsAt)} · {item.locationText || 'No location'} · {item.from}
+          {fmtDay(item.startsAt)}, {fmtTime(item.startsAt)} · {whereText(item)} · {item.from}
         </span>
         <div className="row" style={{ gap: 6 }}>
           <Flags item={item} />

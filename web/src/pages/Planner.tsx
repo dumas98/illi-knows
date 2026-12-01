@@ -4,7 +4,7 @@ import { useAuth } from '../auth/context';
 import { Bars } from '../components/Bars';
 import { CampusMap } from '../components/CampusMap';
 import { LoadState } from '../components/LoadState';
-import { catClass, dayKey, fmtDay, fmtDayNum, fmtLongDay, fmtMonth, fmtPrice, fmtTime, relativeDay } from '../lib/format';
+import { catClass, dayKey, fmtDay, fmtDayNum, fmtLongDay, fmtMonth, fmtPrice, fmtTime, relativeDay, whereText } from '../lib/format';
 import { usePlaces, usePlanner, useRsvp } from '../queries';
 import { useToast } from '../toast-context';
 import { usePageTitle } from '../lib/usePageTitle';
@@ -36,7 +36,7 @@ function Entry({ event }: { event: EventSummaryDTO }) {
           {event.title}
         </Link>
         <span className="emeta">
-          {event.locationText || 'Location to be announced'} · {event.goingCount} going · {fmtPrice(event.price)}
+          {whereText(event)} · {event.goingCount} going · {fmtPrice(event.price)}
         </span>
         <span className="enote">
           <span>{categoryLabel(event.category)}</span>
@@ -112,7 +112,7 @@ function Suggestion({ event }: { event: EventSummaryDTO }) {
         </span>
         <h3>{event.title}</h3>
         <span className="host">
-          {event.host.name} · {event.locationText}
+          {event.host.name} · {whereText(event)}
         </span>
         <span className="foot">
           {event.goingCount} going · {fmtPrice(event.price)}
