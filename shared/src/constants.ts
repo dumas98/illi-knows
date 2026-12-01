@@ -71,6 +71,8 @@ export const SOURCE_LABELS: Record<SourceKind, string> = {
 
 export const FLAG_CODES = ['location_missing', 'possible_duplicate', 'not_an_event', 'date_from_image', 'other'] as const;
 export type FlagCode = (typeof FLAG_CODES)[number];
+/** Flags that keep a listing out of "Approve all from a source": a person has to look at these. A missing location doesn't. */
+export const HOLD_FLAGS: readonly FlagCode[] = ['possible_duplicate', 'not_an_event', 'date_from_image', 'other'];
 
 export const FOUND_VIA = ['instagram', 'event_board', 'friends', 'search', 'map', 'other'] as const;
 export type FoundVia = (typeof FOUND_VIA)[number];

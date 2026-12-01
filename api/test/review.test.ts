@@ -1,7 +1,7 @@
 import type { MongoMemoryServer } from 'mongodb-memory-server';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { EventSummaryDTO, IngestResponse, Page, ReviewItemDTO, ReviewQueueDTO, SourceSummaryDTO, TipInput } from '@illi-knows/shared';
+import type { ApproveAllResultDTO, EventSummaryDTO, FeedQueueDTO, IngestResponse, Page, ReviewItemDTO, ReviewQueueDTO, SourceSummaryDTO, TipInput } from '@illi-knows/shared';
 import { createApp } from '../src/app.js';
 import { addDays, campusDay } from '../src/lib/time.js';
 import { Event, Source, User } from '../src/models/index.js';
@@ -226,5 +226,64 @@ describe('Ingestion', () => {
     expect(res.status).toBe(400);
     const pub = (await request(app).get('/api/events?q=acoustic&limit=100')).body as Page<EventSummaryDTO>;
     expect(pub.items.length).toBeGreaterThan(0);
+  });
+});
+
+describe('Approve all from a source', () => {
+  const soon = (days: number) => new Date(Date.now() + days * DAY).toISOString();
+  const send = (listings: object[]) =>
+    request(app)
+      .post('/api/ingest/listings')
+      .set('X-Api-Key', INGEST_KEY)
+      .send({ source: { kind: 'event_board', name: 'Club feed' }, listings });
+  let feedId = '';
+  let created: IngestResponse;
+
+  beforeAll(async () => {
+    created = (
+      await send([
+        { externalId: 'f-1', title: 'Swing dance social', category: 'Social', startsAt: soon(3) },
+        { externalId: 'f-2', title: 'Robotics demo day', category: 'Talks', startsAt: soon(4), location: 'Illini Union' },
+        { externalId: 'f-3', title: 'Poster party', category: 'Arts', startsAt: soon(5), dateFromImage: true },
+        { externalId: 'f-4', title: 'Sublet my room', category: 'Social', startsAt: soon(6), maybeNotEvent: true },
+        { externalId: 'f-5', title: 'Last week potluck', category: 'Social', startsAt: soon(-2) }
+      ])
+    ).body as IngestResponse;
+    feedId = String((await Source.findOne({ kind: 'event_board', name: 'Club feed' }).lean())!._id);
+  });
+
+  it('counts what each feed has waiting and what it would publish', async () => {
+    expect((await request(app).get('/api/review/feeds').set(auth('student'))).status).toBe(403);
+    const feeds = (await request(app).get('/api/review/feeds').set(auth('admin'))).body as FeedQueueDTO[];
+    expect(feeds.find(f => f.id === feedId)).toMatchObject({ name: 'Club feed', kind: 'event_board', pending: 5, ready: 2, held: 3 });
+  });
+
+  it('publishes the ready ones, keeps the rest for a person, and can be undone', async () => {
+    const ids = Object.fromEntries(created.results.map(r => [r.externalId, r.eventId!]));
+    expect((await request(app).post(`/api/review/feeds/${feedId}/approve-all`).set(auth('student'))).status).toBe(403);
+    expect((await request(app).post('/api/review/feeds/64b000000000000000000000/approve-all').set(auth('admin'))).status).toBe(404);
+
+    const res = await request(app).post(`/api/review/feeds/${feedId}/approve-all`).set(auth('admin'));
+    expect(res.status).toBe(200);
+    const body = res.body as ApproveAllResultDTO;
+    expect(body).toMatchObject({ approved: 2, held: 3 });
+    expect(body.ids.sort()).toEqual([ids['f-1'], ids['f-2']].sort());
+
+    // A missing location doesn't hold a listing back; flags a person must check do.
+    expect(await isPublic(ids['f-1']!)).toBe(true);
+    expect(await isPublic(ids['f-2']!)).toBe(true);
+    for (const held of ['f-3', 'f-4', 'f-5']) expect(await isPublic(ids[held]!)).toBe(false);
+    const e = await Event.findById(ids['f-1']).lean();
+    expect(e!.publishedAt).toBeTruthy();
+    expect(e!.review!.history!.at(-1)).toMatchObject({ decision: 'approved', note: 'Approved with all from Club feed' });
+
+    // Running it again finds nothing new.
+    expect(((await request(app).post(`/api/review/feeds/${feedId}/approve-all`).set(auth('admin'))).body as ApproveAllResultDTO).approved).toBe(0);
+
+    const undo = await request(app).post('/api/review/reopen').set(auth('admin')).send({ ids: body.ids });
+    expect(undo.body).toEqual({ reopened: 2 });
+    expect(await isPublic(ids['f-1']!)).toBe(false);
+    expect((await Event.findById(ids['f-2']).lean())!.status).toBe('in_review');
+    expect((await request(app).post('/api/review/reopen').set(auth('admin')).send({ ids: [] })).status).toBe(400);
   });
 });

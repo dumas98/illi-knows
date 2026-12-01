@@ -5,11 +5,21 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const [toast, setToast] = useState<{ message: string; action?: ToastAction } | null>(null);
   const timer = useRef<number | undefined>(undefined);
 
-  const show = useCallback((message: string, action?: ToastAction) => {
+  const hideIn = useCallback((ms: number) => {
     window.clearTimeout(timer.current);
-    setToast({ message, action });
-    timer.current = window.setTimeout(() => setToast(null), action ? 6000 : 3500);
+    timer.current = window.setTimeout(() => setToast(null), ms);
   }, []);
+
+  const show = useCallback(
+    (message: string, action?: ToastAction) => {
+      setToast({ message, action });
+      hideIn(action ? 8000 : 3500);
+    },
+    [hideIn]
+  );
+  // Hovering or focusing a toast keeps it open, so there's time to reach Undo.
+  const hold = () => window.clearTimeout(timer.current);
+  const release = () => hideIn(3000);
 
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
@@ -17,7 +27,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     <ToastContext.Provider value={show}>
       {children}
       {/* The live region stays in the page so screen readers announce each new message. */}
-      <div id="toast" role="status" aria-live="polite" data-open={toast ? '' : undefined}>
+      <div id="toast" role="status" aria-live="polite" data-open={toast ? '' : undefined} onMouseEnter={hold} onMouseLeave={release} onFocus={hold} onBlur={release}>
         <span>{toast?.message}</span>
         {toast?.action && (
           <button

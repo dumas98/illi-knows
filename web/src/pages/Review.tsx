@@ -1,11 +1,11 @@
 import { useId, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { categoryLabel, REVIEW_TAB_LABELS, REVIEW_TABS, type EventSummaryDTO, type ReviewAction, type ReviewItemDTO, type ReviewTab, type SourceSummaryDTO } from '@illi-knows/shared';
+import { categoryLabel, REVIEW_TAB_LABELS, REVIEW_TABS, type EventSummaryDTO, type FeedQueueDTO, type ReviewAction, type ReviewItemDTO, type ReviewTab, type SourceSummaryDTO } from '@illi-knows/shared';
 import { useAuth } from '../auth/context';
 import { EventMapList } from '../components/EventMapList';
 import { LoadState } from '../components/LoadState';
 import { catClass, fmtDay, fmtDayNum, fmtMonth, fmtTime, timeAgo } from '../lib/format';
-import { usePlaces, useReviewDecision, useReviewQueue, useSources } from '../queries';
+import { useApproveAll, useBulkReopen, useFeedQueue, usePlaces, useReviewDecision, useReviewQueue, useSources } from '../queries';
 import { useToast } from '../toast-context';
 import { SignInToOrganize, StatusPill } from './Organize';
 import { usePageTitle } from '../lib/usePageTitle';
@@ -143,6 +143,87 @@ function Decide({ item }: { item: ReviewItemDTO }) {
   );
 }
 
+const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
+
+function FeedRow({ feed }: { feed: FeedQueueDTO }) {
+  const toast = useToast();
+  const approve = useApproveAll();
+  const reopen = useBulkReopen();
+  const [asking, setAsking] = useState(false);
+  const [error, setError] = useState('');
+
+  const run = () =>
+    approve.mutate(feed.id, {
+      onSuccess: r => {
+        setAsking(false);
+        setError('');
+        toast(
+          `${plural(r.approved, 'listing')} from ${feed.name} published`,
+          r.approved
+            ? { label: 'Undo', onClick: () => reopen.mutate(r.ids, { onSuccess: x => toast(`${plural(x.reopened, 'listing')} moved back to pending`) }) }
+            : undefined
+        );
+      },
+      onError: err => setError(err instanceof Error ? err.message : 'Something went wrong.')
+    });
+
+  return (
+    <li className="fqrow">
+      <div className="stack" style={{ gap: 2 }}>
+        <span className="strong">{feed.name}</span>
+        <span className="small muted">
+          {plural(feed.pending, 'listing')} waiting · {feed.ready.toLocaleString()} ready
+          {feed.held > 0 && ` · ${feed.held.toLocaleString()} to check by hand`}
+        </span>
+      </div>
+      {asking ? (
+        <div className="fqconfirm" role="group" aria-label={`Approve all from ${feed.name}`}>
+          <p className="small">
+            Publish {plural(feed.ready, 'listing')} from {feed.name}? Listings without a location are included.
+            {feed.held > 0 && ` The other ${feed.held.toLocaleString()} (possible duplicates, dates to check, maybe not events, or already over) stay here.`}
+          </p>
+          {error && <span className="err">{error}</span>}
+          <div className="row" style={{ gap: 6 }}>
+            <button className="btn btn-sm btn-primary" type="button" disabled={approve.isPending} onClick={run}>
+              {approve.isPending ? 'Publishing…' : `Publish ${feed.ready.toLocaleString()}`}
+            </button>
+            <button className="btn btn-sm" type="button" disabled={approve.isPending} onClick={() => (setAsking(false), setError(''))}>
+              Cancel
+            </button>
+          </div>
+        </div>
+      ) : (
+        <button className="btn btn-sm" type="button" disabled={feed.ready === 0} onClick={() => setAsking(true)} aria-label={feed.ready ? `Approve all ${plural(feed.ready, 'ready listing')} from ${feed.name}` : `Nothing ready from ${feed.name}`}>
+          {feed.ready ? `Approve all ${feed.ready.toLocaleString()}` : 'Nothing ready'}
+        </button>
+      )}
+    </li>
+  );
+}
+
+/** Pending listings grouped by the feed they came from, with "Approve all" for each. */
+function FeedQueue() {
+  const feeds = useFeedQueue();
+  const list = feeds.data ?? [];
+  if (list.length === 0) return null;
+  return (
+    <section className="panel fq" aria-labelledby="fq-title">
+      <div className="stack" style={{ gap: 2 }}>
+        <h2 id="fq-title">By source</h2>
+        <p className="small muted">
+          Approve everything from a feed at once. Listings with a possible duplicate, a date read from an image, a &ldquo;may not be an event&rdquo; flag, or that are already
+          over always wait for you.
+        </p>
+      </div>
+      <ul className="fqlist">
+        {list.map(f => (
+          <FeedRow key={f.id} feed={f} />
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function QueueRow({ item }: { item: ReviewItemDTO }) {
   return (
     <article className={`qrow ${catClass(item.category)}`} aria-label={item.title}>
@@ -255,6 +336,7 @@ export function Review() {
           </div>
         </div>
         {tab === 'approved' && <p className="small muted">Approved in the last two weeks.</p>}
+        {tab === 'pending' && <FeedQueue />}
         <div className={queue.isPlaceholderData ? 'stale' : undefined} aria-busy={queue.isPlaceholderData}>
           <LoadState query={queue} empty={false} emptyText="">
             {items.length === 0 ? (

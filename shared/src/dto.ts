@@ -222,6 +222,30 @@ export interface SourceSummaryDTO {
   error: string | null;
 }
 
+/** One feed (OneIllinois, the campus calendar, an Instagram account) with listings waiting for review. */
+export interface FeedQueueDTO {
+  id: string;
+  name: string;
+  kind: FeedKind;
+  /** Waiting for review. */
+  pending: number;
+  /** Would be published by "Approve all": no flag a person must check, and not over yet. */
+  ready: number;
+  /** Stay in the queue: a possible duplicate, a date to check, maybe not an event, or already over. */
+  held: number;
+}
+
+export interface ApproveAllResultDTO {
+  approved: number;
+  held: number;
+  /** The approved listings, so the batch can be undone. */
+  ids: string[];
+}
+
+export interface BulkReopenInput {
+  ids: string[];
+}
+
 /** What an admin enters for a word-of-mouth tip (a flyer, a group chat message). */
 export type TipInput = Omit<EventInput, 'organizationId' | 'submit' | 'checkIn'> & { hostName: string };
 

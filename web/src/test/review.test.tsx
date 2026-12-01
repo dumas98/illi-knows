@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { MeDTO, ReviewItemDTO, ReviewQueueDTO, SourceSummaryDTO } from '@illi-knows/shared';
+import type { FeedQueueDTO, MeDTO, ReviewItemDTO, ReviewQueueDTO, SourceSummaryDTO } from '@illi-knows/shared';
 import { AuthContext, type AuthContextValue } from '../auth/context';
 import { TipForm } from '../pages/EventForm';
 import { Review } from '../pages/Review';
@@ -65,6 +65,11 @@ const SOURCES: SourceSummaryDTO[] = [
   { kind: 'word_of_mouth', label: 'Word of mouth', mode: 'manual', sources: 1, syncEveryMinutes: null, lastRunAt: null, newListings: 0, pending: 0, error: null }
 ];
 
+const FEEDS: FeedQueueDTO[] = [
+  { id: 'f1', name: 'OneIllinois', kind: 'event_board', pending: 308, ready: 271, held: 37 },
+  { id: 'f2', name: 'Flyers and tips', kind: 'word_of_mouth', pending: 2, ready: 0, held: 2 }
+];
+
 function stub(onPost?: (url: string, body: unknown) => unknown) {
   const calls: { url: string; body: unknown }[] = [];
   vi.stubGlobal(
@@ -73,11 +78,12 @@ function stub(onPost?: (url: string, body: unknown) => unknown) {
       const url = new URL(u, 'http://x');
       let body: unknown = [];
       if (init?.method === 'POST') {
-        const sent = JSON.parse(String(init.body)) as unknown;
+        const sent = init.body ? (JSON.parse(String(init.body)) as unknown) : null;
         calls.push({ url: url.pathname, body: sent });
         body = onPost?.(url.pathname, sent);
       } else if (url.pathname === '/api/review/queue') body = QUEUE;
       else if (url.pathname === '/api/review/sources') body = SOURCES;
+      else if (url.pathname === '/api/review/feeds') body = FEEDS;
       return Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }));
     })
   );
@@ -105,6 +111,25 @@ function renderAt(url: string, me: MeDTO = admin) {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('Review queue', () => {
+  it('approves everything ready from one source after asking, and can undo the batch', async () => {
+    const calls = stub(url => (url.endsWith('/approve-all') ? { approved: 271, held: 37, ids: ['a', 'b'] } : { reopened: 2 }));
+    renderAt('/review');
+    const panel = await screen.findByRole('region', { name: 'By source' });
+    expect(within(panel).getByText(/308 listings waiting · 271 ready · 37 to check by hand/)).toBeTruthy();
+    expect((within(panel).getByRole('button', { name: 'Nothing ready from Flyers and tips' }) as HTMLButtonElement).disabled).toBe(true);
+
+    fireEvent.click(within(panel).getByRole('button', { name: 'Approve all 271 ready listings from OneIllinois' }));
+    expect(calls).toHaveLength(0);
+    expect(within(panel).getByText(/Publish 271 listings from OneIllinois\? Listings without a location are included. The other 37/)).toBeTruthy();
+    fireEvent.click(within(panel).getByRole('button', { name: 'Publish 271' }));
+    await waitFor(() => expect(screen.getByText('271 listings from OneIllinois published')).toBeTruthy());
+    expect(calls[0]).toEqual({ url: '/api/review/feeds/f1/approve-all', body: null });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(calls[1]).toEqual({ url: '/api/review/reopen', body: { ids: ['a', 'b'] } }));
+    await waitFor(() => expect(screen.getByText('2 listings moved back to pending')).toBeTruthy());
+  });
+
   it('keeps non-admins out', () => {
     stub();
     renderAt('/review', { ...admin, roles: ['student'] });

@@ -425,6 +425,11 @@ details th.num { text-align: right; }
 .strong { font-weight: 700; color: var(--blue); }
 .wrapseg { flex-wrap: wrap; border-radius: 22px; }
 .qlist { display: flex; flex-direction: column; gap: 12px; }
+.fq { gap: 14px; }
+.fqlist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.fqrow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 12px 0; border-top: 1px solid var(--line); }
+.fqrow:first-child { border-top: 0; padding-top: 0; }
+.fqconfirm { display: flex; flex-direction: column; gap: 8px; max-width: 46ch; }
 .qrow { display: grid; grid-template-columns: 60px minmax(0, 1fr) auto; gap: 16px; align-items: center; background: var(--white); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
 .qdate { text-align: center; border-radius: 10px; overflow: hidden; line-height: 1.15; background: var(--blue); }
 .qdate b { display: block; font-size: 12px; font-weight: 700; text-transform: uppercase; color: var(--storm-80); padding-top: 6px; }

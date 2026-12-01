@@ -1,5 +1,6 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
+  ApproveAllResultDTO,
   AttendeesDTO,
   CheckInInput,
   CheckInStatusDTO,
@@ -8,6 +9,7 @@ import type {
   EventInput,
   EventSummaryDTO,
   EventsQuery,
+  FeedQueueDTO,
   InsightsDTO,
   OrganizerEventDTO,
   Page,
@@ -219,6 +221,39 @@ export function useReviewDecision() {
       api<ReviewItemDTO>(`/api/review/events/${id}/decision`, { method: 'POST', body: input }),
     onSuccess: () => {
       for (const key of ['review', 'events', 'event', 'organizer', 'planner']) void qc.invalidateQueries({ queryKey: [key] });
+    }
+  });
+}
+
+export function useFeedQueue() {
+  const { me, status } = useAuth();
+  return useQuery({
+    queryKey: ['review', 'feeds', me?.id ?? null],
+    queryFn: ({ signal }) => api<FeedQueueDTO[]>('/api/review/feeds', { signal }),
+    enabled: status === 'signed-in' && isAdmin(me?.roles)
+  });
+}
+
+const REVIEW_KEYS = ['review', 'events', 'event', 'organizer', 'planner'];
+
+/** Publishes every ready listing from one feed. */
+export function useApproveAll() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (feedId: string) => api<ApproveAllResultDTO>(`/api/review/feeds/${feedId}/approve-all`, { method: 'POST' }),
+    onSuccess: () => {
+      for (const key of REVIEW_KEYS) void qc.invalidateQueries({ queryKey: [key] });
+    }
+  });
+}
+
+/** Undo for a batch approval: moves those listings back to pending. */
+export function useBulkReopen() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (ids: string[]) => api<{ reopened: number }>('/api/review/reopen', { method: 'POST', body: { ids } }),
+    onSuccess: () => {
+      for (const key of REVIEW_KEYS) void qc.invalidateQueries({ queryKey: [key] });
     }
   });
 }

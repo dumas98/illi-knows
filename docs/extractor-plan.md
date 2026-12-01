@@ -250,7 +250,7 @@ Before trusting it, collect about 30 real items: 20 flyers and 10 emails, includ
 | # | Scope | Done when |
 |---|---|---|
 | E1 ✓ | Skeleton (listing format, ingest client, `run` command) + OneIllinois and campus calendar feeds with filters, category table, and clean-up | About 300 real club and campus events for the next two weeks appear in the review queue, sorted into our categories |
-| E2 | API: "location on the source page" and "approve all from a source" | OneIllinois events show "Location on OneIllinois", and an admin can approve a day's feed in one step |
+| E2 (half ✓) | API: "location on the source page" and "approve all from a source" (built: Review → By source) | OneIllinois events show "Location on OneIllinois", and an admin can approve a day's feed in one step |
 | E3 | Flyer folder + Lumen vision extraction + eval set of 20 flyers | A dropped Instagram screenshot shows up in review with the right date, place, category, and free-food tag |
 | E4 | Email inbox (IMAP), multi-event emails, attachments | A forwarded newsletter becomes several listings |
 | E5 | "Submit a flyer" in the app, or Instagram business discovery; venue pages if still needed | Club posts arrive without anyone saving screenshots |
@@ -279,7 +279,7 @@ What came up while building it:
 ## API follow-ups this will need
 
 - **Location on the source page:** a listing with no location but a source `url` (OneIllinois) should show "Location on OneIllinois" with the link, instead of the `location_missing` flag. These events stay off the map.
-- **Trusted sources / approve all:** let an admin approve all unflagged listings from one source in one step, or mark a feed as trusted. Without it, 300 OneIllinois listings every two weeks bury the queue.
+- **Approve all from a source (built):** Review → By source lists each feed with what's waiting and what's ready, and publishes the ready ones in one step after a confirmation, with Undo. Held back: possible duplicates, dates read from images, "may not be an event", starts in the past, and events already over. A missing location doesn't hold a listing back. Later: mark a feed as trusted so this happens on its own after each run.
 - **Flyer as cover image:** keep the flyer image and show it on the event page instead of the generated pattern. Needs image storage.
 - **Recurring events:** feeds already send one listing per date. For flyers, "every Tuesday" should become one listing per date, or a recurrence rule.
 

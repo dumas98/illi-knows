@@ -3,7 +3,10 @@ import type { Types } from 'mongoose';
 import { z } from 'zod';
 import {
   FEED_KINDS,
+  HOLD_FLAGS,
   REVIEW_ACTIONS,
+  type ApproveAllResultDTO,
+  type FeedQueueDTO,
   REVIEW_TABS,
   type FeedKind,
   type FlagCode,
@@ -97,6 +100,12 @@ async function loadItem(id: Types.ObjectId): Promise<LeanReviewEvent> {
 }
 
 const QueueQuery = z.object({ tab: z.enum(REVIEW_TABS).default('pending') });
+const ReopenBody = z.object({ ids: z.array(objectId).min(1).max(1000) }).strict();
+
+/** Pending listings from one feed that "Approve all" may publish: nothing a person must check, and not over yet. */
+function readyFilter(feed: Types.ObjectId, now: Date): Record<string, unknown> {
+  return { status: 'in_review', 'source.feed': feed, endsAt: { $gte: now }, 'review.flags.code': { $nin: HOLD_FLAGS } };
+}
 const DecisionBody = z
   .object({
     action: z.enum(REVIEW_ACTIONS),
@@ -201,6 +210,74 @@ export function reviewRouter(): Router {
       };
     });
     res.json(body);
+  });
+
+  /** Each feed with listings waiting, and how many "Approve all" would publish. */
+  router.get('/feeds', async (_req, res) => {
+    const now = new Date();
+    const rows = await Event.aggregate<{ _id: Types.ObjectId; pending: number; ready: number }>([
+      { $match: { status: 'in_review', 'source.feed': { $exists: true } } },
+      {
+        $group: {
+          _id: '$source.feed',
+          pending: { $sum: 1 },
+          ready: {
+            $sum: {
+              $cond: [
+                { $and: [{ $gte: ['$endsAt', now] }, { $eq: [{ $size: { $setIntersection: [{ $ifNull: ['$review.flags.code', []] }, HOLD_FLAGS] } }, 0] }] },
+                1,
+                0
+              ]
+            }
+          }
+        }
+      }
+    ]);
+    const feeds = await Source.find({ _id: { $in: rows.map(r => r._id) } }).select('name kind').lean();
+    const byId = new Map(feeds.map(f => [String(f._id), f]));
+    const body: FeedQueueDTO[] = rows
+      .filter(r => byId.has(String(r._id)))
+      .map(r => {
+        const f = byId.get(String(r._id))!;
+        return { id: String(r._id), name: f.name, kind: f.kind as FeedKind, pending: r.pending, ready: r.ready, held: r.pending - r.ready };
+      })
+      .sort((a, b) => b.pending - a.pending || a.name.localeCompare(b.name));
+    res.json(body);
+  });
+
+  /** Publishes every pending listing from one feed that has nothing a person must check. */
+  router.post('/feeds/:id/approve-all', async (req, res) => {
+    const user = admin(res);
+    const feed = parse(objectId, req.params.id);
+    const source = await Source.findById(feed).select('name').lean();
+    if (!source) throw notFound('Source not found.');
+    const now = new Date();
+    const ids = (await Event.find(readyFilter(feed, now)).select('_id').lean()).map(e => e._id);
+    if (ids.length) {
+      await Event.updateMany(
+        { _id: { $in: ids }, status: 'in_review' },
+        {
+          $set: { status: 'published' },
+          $unset: { 'review.note': 1 },
+          $push: { 'review.history': { decision: 'approved', by: user._id, note: `Approved with all from ${source.name}`, at: now } }
+        }
+      );
+      await Event.updateMany({ _id: { $in: ids }, publishedAt: null }, { $set: { publishedAt: now } });
+    }
+    const held = await Event.countDocuments({ status: 'in_review', 'source.feed': feed });
+    const body: ApproveAllResultDTO = { approved: ids.length, held, ids: ids.map(String) };
+    res.json(body);
+  });
+
+  /** Undo for a batch: moves the given listings back to pending, if they're still published. */
+  router.post('/reopen', async (req, res) => {
+    const user = admin(res);
+    const { ids } = parse(ReopenBody, req.body);
+    const result = await Event.updateMany(
+      { _id: { $in: ids }, status: 'published' },
+      { $set: { status: 'in_review' }, $push: { 'review.history': { decision: 'submitted', by: user._id, note: 'Moved back to pending', at: new Date() } } }
+    );
+    res.json({ reopened: result.modifiedCount });
   });
 
   /** A word-of-mouth tip typed in by an admin. It joins the queue like any other listing. */
