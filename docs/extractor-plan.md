@@ -1,16 +1,16 @@
 # Event extractor plan (Python)
 
-How Illi-Knows fills its review queue automatically: a Python program reads campus calendars, flyer images, emails, and event web pages, turns each into event listings, and sends them to the API. It is a separate part of the project from the TypeScript app, and it never writes to MongoDB. Everything goes through `POST /api/ingest/listings` (see [ingestion-contract.md](ingestion-contract.md)), so every listing lands in the admin review queue first.
+How Illi-Knows fills its review queue automatically: a Python program reads the OneIllinois and campus calendar feeds, Instagram flyers, and event emails, turns each into event listings, and sends them to the API. It is a separate part of the project from the TypeScript app, and it never writes to MongoDB. Everything goes through `POST /api/ingest/listings` (see [ingestion-contract.md](ingestion-contract.md)), so every listing lands in the admin review queue first.
 
 ## The flow
 
 Every source goes through the same five steps. Only step 1 differs per source.
 
 ```
-1. Fetch        calendar feed / flyer image / email / web page
+1. Fetch        calendar feed / flyer image / email
 2. Normalize    → RawItem { source, external_id, text, images[], url, fetched_at }
 3. Skip seen    content hash already processed? stop here
-4. Extract      calendar: plain parsing · everything else: Lumen vision model, fixed JSON format
+4. Extract      feeds: plain parsing + category table · flyers and emails: Lumen model, fixed JSON format
 5. Send         POST /api/ingest/listings in batches of ≤200, log the results
 ```
 
@@ -27,7 +27,7 @@ Every source goes through the same five steps. Only step 1 differs per source.
 
   | Source | externalId |
   |---|---|
-  | Campus calendar | the iCal `UID` |
+  | OneIllinois, campus calendar | the iCal `UID` (unique per occurrence, so each date of a weekly event is its own listing) |
   | Instagram post | the post's shortcode, plus `#n` if it lists several events |
   | Email | the `Message-ID` header plus `#n` |
   | Web page | hash of page URL + event title + date |
@@ -35,11 +35,59 @@ Every source goes through the same five steps. Only step 1 differs per source.
 
 - **Sanity checks before sending:** end after start, start not more than a year away, category in the allowed list, title not empty. Anything that fails goes to the log instead of the API.
 
-## Sources, easiest first
+## Where events come from
 
-### 1. Campus calendar (no AI needed)
+| # | Source | How events get in | AI? | Locations |
+|---|---|---|---|---|
+| 1 | **Organizers on Illi-Knows** | Club members post through Manage events (built) | No | Yes, from the place list |
+| 2 | **OneIllinois feed** | Public iCal feed, read daily, filtered | No | Mostly hidden; see below |
+| 3 | **Campus calendar** | Public iCal feed, read daily, filtered | No | Yes |
+| 4 | **Instagram flyers** | Screenshots in a flyer folder, read by Lumen | Yes | Usually, as printed |
+| 5 | **Emails** | A project inbox clubs and newsletters send to, read by Lumen | Yes | Usually |
 
-The university's master calendar has a public iCal feed. On 2026-11-30 the "General Events" calendar returned 1,289 events with ids, locations, categories, and links:
+Sources 2 and 3 give the most events for the least work and come first. Sources 4 and 5 fill the gaps: clubs that only post on Instagram, and newsletter-only events. Organizers (1) need no extractor, and everything from 2–5 goes through the review queue.
+
+### 1. Organizers
+
+Already built: Manage events, the review queue, and optional door check-in. The extractor doesn't touch it. Inviting club officers to post here directly is the best way to get complete listings with real locations.
+
+### 2. OneIllinois feed (no AI needed)
+
+OneIllinois (running on CampusGroups) publishes every public student-organization event as an iCal feed, no sign-in needed:
+
+```
+https://one.illinois.edu/ical/urbanachampaign/ical_urbanachampaign.ics
+```
+
+Checked on 2026-12-01 (7.4 MB):
+
+| | |
+|---|---|
+| Events in the file | 8,196, from Sep 2026 to May 2027 |
+| Upcoming | 1,578, from 334 organizations; 991 in the next 14 days |
+| Each event has | a unique `UID`, title, description, start and end **with time zone**, organization name (`ORGANIZER;CN=`), categories, and a link to its OneIllinois page |
+| Location | **hidden for 1,540 of the 1,578 upcoming events** ("Sign in to download the location") |
+| Refresh | the feed says `X-PUBLISHED-TTL:PT1H`; read it at most once a day |
+
+**Filters** (most events are internal): keep the next 14 days, then skip
+
+- the category `Meeting` or `Training`;
+- titles containing meeting(s), practice, rehearsal, exec, e-board, office hours, GBM, general body, committee, tryout, advising, weekly, or "(COPY)".
+
+On the 2026-12-01 file this kept **310 listings** out of 991 (225 distinct events; weekly ones repeat once per date).
+
+**Clean-up:**
+- Ignore category values that are just the club's name in capitals (`BALLETFOLKLORICOMITOTIANI`).
+- The few visible locations end with the OneIllinois office address (", OneIllinois Administration, 1401 West Green Street, …"); strip that part. "TBD" and "-" mean no location.
+- Use the organization name as `hostName`, and the event's OneIllinois link as `url`.
+
+**Hidden locations.** Clubs chose to show locations only to signed-in students, so the extractor must **not** fetch them with anyone's NetID session (that would publish what clubs hid, break the university's and the platform's terms, and expose the person's whole session). Instead:
+- Send these listings without a location, with the event's OneIllinois link. The API follow-up "location on the source page" below shows "Location on OneIllinois" with that link instead of flagging the listing.
+- Email the OneIllinois administrators (one@illinois.edu, Student Engagement) to ask whether locations of public events could be included, or whether Illi-Knows may show them to signed-in illinois.edu users.
+
+### 3. Campus calendar (no AI needed)
+
+The university's master calendar has a public iCal feed. The "General Events" calendar had 1,289 events on 2026-11-30 (1,254 on 2026-12-01; 169 in the next 14 days), with ids, real locations, categories, and links:
 
 ```
 https://calendars.illinois.edu/icalGmail/7.ics?hourOffset=0&timeZone=America%2FChicago
@@ -47,10 +95,10 @@ https://calendars.illinois.edu/icalGmail/7.ics?hourOffset=0&timeZone=America%2FC
 
 - Found from the calendar's "add to calendar" export page: [calendars.illinois.edu/list/7](https://calendars.illinois.edu/list/7) → [export](https://calendars.illinois.edu/export/7). Department calendars have their own numbers (e.g. [calendars.illinois.edu/list/8197](https://calendars.illinois.edu/list/8197)) and the same export links. Use the list of [calendars included in General Events](https://calendars.illinois.edu/includedCalendars/7) to pick extra ones.
 - Parse with the `icalendar` package. `DTSTART` has no time zone in this feed: treat it as `America/Chicago`.
-- Map the calendar's `CATEGORIES` to ours with a small table (Performance → Arts, Athletics → Sports, Lecture → Talks, Career/Recruiting → Career…). Use the model only for the leftovers.
-- **Flood warning:** 1,289 events would bury the review queue. Start with a filter (next 14 days, student-facing categories, skip "Office Hours", "Deadline", "Exhibition" running for months) and add the API change under "API follow-ups" below.
+- **Filters:** next 14 days; skip the categories `Meeting`, `Webinar`, and `Other` unless the title looks student-facing; skip exhibitions that run for weeks (30 of the 169 are exhibitions), "Office Hours", and "Deadline".
+- Some events appear in both feeds. The API's duplicate check flags them, and the reviewer keeps the one with the location.
 
-### 2. Flyer images (Instagram posts, posters, screenshots)
+### 4. Instagram flyers
 
 Simplest legitimate flow, which works on day one: **a flyer folder.** Team members drop images into a shared folder (Google Drive, or `extractor/inbox/` while developing): Instagram screenshots, photos of posters around the Union and Grainger, saved flyers. The extractor reads every new image with the Lumen vision model, sends the listings with `dateFromImage: true`, and moves the file to `done/`.
 
@@ -59,21 +107,40 @@ Later options:
 - **Instagram Graph API, "business discovery":** with our own Instagram *business* account and a Meta developer app, it can read recent public posts (caption, image URL, timestamp, link) of other business and creator accounts, which many clubs use. Check Meta's current permission and app-review requirements before building this.
 - **Don't scrape Instagram** with a logged-in browser or a scraping library: it breaks Instagram's terms, gets accounts blocked, and breaks often.
 
-### 3. Email
+### 5. Email
 
 Create one inbox for the project (for example a Gmail account) and:
 - **Subscribe it** to department newsletters and RSO mailing lists. Ask the list owners first.
-- **Advertise it** ("forward any event email to …") so students and clubs can forward announcements.
+- **Advertise it** ("forward any event email to …") so students and clubs can forward announcements, including the event emails OneIllinois sends club members.
 
 The extractor reads new mail over IMAP (Gmail app password) or the Gmail API, sends the email body to the model, and also reads image or PDF attachments (flyers). One email usually means several events. Ads and personal mail come back as zero events, or as `maybeNotEvent`.
 
-### 4. Event web pages without feeds
+### Later: venue pages without feeds
 
-Venue and department pages such as Krannert Center, State Farm Center, Campus Recreation, the Illini Union, and department event pages. Fetch the page, strip it to its main text, and ask the model for every event on it. Re-run daily at most, skip pages whose content hash hasn't changed, respect `robots.txt` and each site's terms, and prefer an iCal or RSS link whenever a site has one (check first: many campus pages embed the calendars.illinois.edu feed).
+Krannert Center, State Farm Center, Campus Recreation, and department pages. Many already appear in the campus calendar, so check that first. For the rest: fetch the page, strip it to its main text, and ask the model for every event on it. Re-run daily at most, skip pages whose content hash hasn't changed, respect `robots.txt` and each site's terms, and prefer an iCal or RSS link whenever a site has one.
 
-### 5. OneIllinois (student organization events)
+## Categories and the free-food tag
 
-[one.illinois.edu](https://one.illinois.edu) is where most RSOs post events, but it requires a NetID login, so **don't scrape it**. Ask OneIllinois administration (one@illinois.edu) whether they offer a public feed or export, or invite clubs to post on Illi-Knows directly as organizers.
+Illi-Knows has ten categories (in [`shared/src/constants.ts`](../shared/src/constants.ts)): Music, Arts (shown as "Arts & Performance"), Sports ("Sports & Fitness"), Career, Talks ("Talks & Academic"), Workshops, Social, Culture, Faith, and Service. Food isn't a category: `freeFood: true` is a tag that works with any category.
+
+**The feeds use a lookup table, not AI.** When an event has several categories, take the first match in this order: Faith, Service, Culture, Music, Arts, Sports, Career, Workshops, Talks, Social.
+
+| Ours | OneIllinois categories | Campus calendar categories |
+|---|---|---|
+| Music | Music, A Cappella, K-Pop | Performance with "concert", "recital", or "ensemble" in the title |
+| Arts | Dance, Performance, Art, Film, Movies, Creative, Writing, Poetry | Performance, Exhibition |
+| Sports | Athletic/Sports, Wellness, Health | Athletics (DIA), Health/Fitness |
+| Career | Business, Professional Development, Professional, Corporate Presentation, Networking | Professional Development, Informational with "career" or "recruit" in the title |
+| Talks | Academic, Lecture, Educational/Awareness, Presentation, Science, STEM | Lecture, Seminar/Symposium |
+| Workshops | Workshop, Craft | Conference/Workshop |
+| Social | Social, Community | Social/Informal Event, Reception/Open House, Festival/Celebration |
+| Culture | Cultural, Culture | Religious/Cultural, unless it's a Faith one |
+| Faith | Spiritual, Bible Study, Religion, Jewish, CRU | Religious/Cultural with worship, prayer, mass, service, or Bible in the title |
+| Service | Community Service, Volunteering, Volunteer Opportunities, Fundraiser | Community Service |
+
+On the filtered OneIllinois events of 2026-12-01, the table placed **212 of 225** (94%). Only the leftovers go to the model, with the title and description as text (no image), which costs almost nothing.
+
+**Free food:** feeds rarely say it in a structured way. Set `freeFood` when the title or description mentions free food, pizza, dinner, lunch, snacks provided, or refreshments (only 4 of the 225 did, so reviewers will add most tags by hand). For flyers and emails, the model sets `free_food`.
 
 ## Extraction with Lumen
 
@@ -170,7 +237,7 @@ def extract_from_image(path: Path, caption: str = "") -> ExtractedEvents:
 
 ### Check quality with a small eval set
 
-Before trusting it, collect about 30 real items: 15 flyers, 10 emails, 5 web pages, including a few that aren't events. Write down the correct answers by hand and score field by field (date, time, place, title). Rerun this whenever the prompt or model changes. It's also how to judge whether `qwen3.8-flash` is good enough, or whether reasoning needs to be on.
+Before trusting it, collect about 30 real items: 20 flyers and 10 emails, including a few that aren't events and a few with food. Write down the correct answers by hand and score field by field (date, time, place, title). Rerun this whenever the prompt or model changes. It's also how to judge whether `qwen3.8-flash` is good enough, or whether reasoning needs to be on.
 
 ## Where it runs
 
@@ -182,17 +249,18 @@ Before trusting it, collect about 30 real items: 15 flyers, 10 emails, 5 web pag
 
 | # | Scope | Done when |
 |---|---|---|
-| E1 | Skeleton (`RawItem`, state file, ingest client, `run` command) + campus calendar with filters | Real campus events appear in the review queue |
-| E2 | Flyer folder + Lumen vision extraction + eval set of 15 flyers | A dropped screenshot shows up in review with the right date and place |
-| E3 | Email inbox (IMAP), multi-event emails, attachments | A forwarded newsletter becomes several listings |
-| E4 | Two or three venue or department pages | Krannert or Campus Rec events arrive daily without duplicates |
-| E5 | Instagram business discovery, or "Submit a flyer" in the app | Club posts arrive without anyone saving screenshots |
+| E1 | Skeleton (`RawItem`, state file, ingest client, `run` command) + OneIllinois and campus calendar feeds with filters, category table, and clean-up | About 300 real club and campus events for the next two weeks appear in the review queue, sorted into our categories |
+| E2 | API: "location on the source page" and "approve all from a source" | OneIllinois events show "Location on OneIllinois", and an admin can approve a day's feed in one step |
+| E3 | Flyer folder + Lumen vision extraction + eval set of 20 flyers | A dropped Instagram screenshot shows up in review with the right date, place, category, and free-food tag |
+| E4 | Email inbox (IMAP), multi-event emails, attachments | A forwarded newsletter becomes several listings |
+| E5 | "Submit a flyer" in the app, or Instagram business discovery; venue pages if still needed | Club posts arrive without anyone saving screenshots |
 
 ## API follow-ups this will need
 
-- **Trusted sources:** let an admin mark a source (the campus calendar) as trusted, so its unflagged listings publish without manual review, or add "Approve all from this source" to the review queue. Otherwise the calendar alone floods the queue.
+- **Location on the source page:** a listing with no location but a source `url` (OneIllinois) should show "Location on OneIllinois" with the link, instead of the `location_missing` flag. These events stay off the map.
+- **Trusted sources / approve all:** let an admin approve all unflagged listings from one source in one step, or mark a feed as trusted. Without it, 300 OneIllinois listings every two weeks bury the queue.
 - **Flyer as cover image:** keep the flyer image and show it on the event page instead of the generated pattern. Needs image storage.
-- **Recurring events:** "Every Tuesday" posts should become one listing per date, or a recurrence rule.
+- **Recurring events:** feeds already send one listing per date. For flyers, "every Tuesday" should become one listing per date, or a recurrence rule.
 
 ## More ideas
 
