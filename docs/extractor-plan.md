@@ -241,7 +241,7 @@ Before trusting it, collect about 30 real items: 20 flyers and 10 emails, includ
 
 ## Where it runs
 
-- **Code:** the [`extractor/`](../extractor/README.md) folder: a Python package (`pyproject.toml`, Python 3.9+, only dependency `icalendar`), checked with `ruff` and `pytest` in CI on Python 3.9 and 3.12. Tests build small feeds in code and never download anything.
+- **Code:** the [`extractor/`](../extractor/README.md) folder: a Python package (`pyproject.toml`, Python 3.9+, only dependency `icalendar`), checked with `ruff` and `pytest` in CI on Python 3.10 and 3.13. Tests build small feeds in code and never download anything.
 - **Settings:** environment variables `ILLI_KNOWS_API`, `INGEST_API_KEY`, `LUMEN_API_KEY`, optionally `EXTRACTOR_MODEL`, plus the inbox credentials. Never commit them. Locally they live in `extractor/.env` (ignored by git); for scheduled runs they are GitHub Actions secrets (`LUMEN_API_KEY` is already set).
 - **Schedule:** the `Extractor` GitHub Actions workflow, run by hand for now (Actions → Extractor → Run workflow; a dry run unless unticked). Add a daily schedule after E2's "approve all from a source", or the daily listings will pile up. `python -m extractor run` works locally too.
 

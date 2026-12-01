@@ -44,7 +44,7 @@ On GitHub: **Actions → Extractor → Run workflow** runs it against the live A
 .venv/bin/ruff check . && .venv/bin/ruff format --check . && .venv/bin/pytest -q
 ```
 
-CI runs the same on Python 3.9 and 3.12. Tests build small feeds in code and never download anything.
+CI runs the same on Python 3.10 and 3.13. Tests build small feeds in code and never download anything.
 
 ## Rules worth knowing
 

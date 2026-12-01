@@ -52,17 +52,17 @@ jobs:
           retention-days: 7
 
   extractor:
-    # The Python event extractor: lint and tests on the oldest and newest supported Python.
+    # The Python event extractor: lint and tests on an old and a new Python (3.9 is checked locally; runners no longer offer it).
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        python: ['3.9', '3.12']
+        python: ['3.10', '3.13']
     defaults:
       run:
         working-directory: extractor
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python }}
           cache: pip
