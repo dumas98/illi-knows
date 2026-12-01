@@ -205,5 +205,6 @@ describe('Email providers', () => {
     expect(() => loadConfig({ ...base, EMAIL_PROVIDER: 'brevo' })).toThrow(/needs EMAIL_API_KEY and EMAIL_FROM/);
     expect(loadConfig({ ...base, EMAIL_PROVIDER: 'brevo', EMAIL_API_KEY: 'k', EMAIL_FROM: 'a@b.co' }).EMAIL_PROVIDER).toBe('brevo');
     expect(loadConfig(base).EMAIL_PROVIDER).toBe('console');
+    expect(loadConfig({ ...base, EMAIL_PROVIDER: 'brevo', EMAIL_API_KEY: ' xkeysib-abc\n', EMAIL_FROM: ' a@b.co ' })).toMatchObject({ EMAIL_API_KEY: 'xkeysib-abc', EMAIL_FROM: 'a@b.co' });
   });
 });

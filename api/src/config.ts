@@ -16,16 +16,17 @@ const ConfigSchema = z.object({
   FIREBASE_AUTH_EMULATOR_HOST: z.string().optional(),
   ALLOWED_EMAIL_DOMAIN: z.string().default('illinois.edu'),
   REQUIRE_VERIFIED_EMAIL: z.stringbool().default(true),
-  INGEST_API_KEY: z.string().min(16).optional(),
+  INGEST_API_KEY: z.string().trim().min(16).optional(),
   DEMO_MODE: z.stringbool().default(false),
   PUBLIC_WEB_URL: z.url().default('https://illi-knows.web.app'),
   /** Who sends email. "console" only logs, for development. */
   EMAIL_PROVIDER: z.enum(['console', 'brevo', 'resend']).default('console'),
-  EMAIL_API_KEY: z.string().min(1).optional(),
-  EMAIL_FROM: z.email().optional(),
+  // Trimmed, because keys pasted into a dashboard often bring a space or line break along.
+  EMAIL_API_KEY: z.string().trim().min(1).optional(),
+  EMAIL_FROM: z.string().trim().pipe(z.email()).optional(),
   EMAIL_FROM_NAME: z.string().min(1).default('Illi-Knows'),
   /** Shared secret for POST /api/jobs/reminders (the scheduled GitHub Action sends it). */
-  JOBS_API_KEY: z.string().min(16).optional(),
+  JOBS_API_KEY: z.string().trim().min(16).optional(),
   /** How often the server itself checks for due reminders while it's awake. 0 turns it off. */
   REMINDER_INTERVAL_SECONDS: z.coerce.number().int().min(0).default(60)
 });
