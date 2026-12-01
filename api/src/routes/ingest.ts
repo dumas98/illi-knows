@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import type { Types } from 'mongoose';
+import mongoose, { type Types } from 'mongoose';
 import { z } from 'zod';
 import { CATEGORIES, FEED_KINDS, type FlagCode, type IngestResponse, type IngestResult } from '@illi-knows/shared';
 import { requireApiKey } from '../lib/apiKey.js';
@@ -101,8 +101,9 @@ export function ingestRouter({ apiKey }: { apiKey?: string }): Router {
         category: l.category,
         startsAt,
         endsAt,
+        // The room part can run longer than the event model's 120 characters ("Room 2 & (2) Grainger Library…").
         location: place
-          ? { place: place.id, detail: place.detail || undefined, text: l.location }
+          ? { place: place.id, detail: place.detail.slice(0, 120).trim() || undefined, text: l.location }
           : { text: l.location || undefined },
         host: org ? { organization: org._id, name: org.name } : { name: l.hostName || env.source.name },
         price: l.price ?? { isFree: true },
@@ -112,13 +113,21 @@ export function ingestRouter({ apiKey }: { apiKey?: string }): Router {
         'review.flags': flags
       };
 
-      if (existing) {
-        await Event.updateOne({ _id: existing._id }, place ? { $set: fields } : { $set: fields, $unset: { 'location.place': 1 } }, { runValidators: true });
-        results.push({ externalId, result: 'updated', eventId: String(existing._id), flags: flags.map(f => f.code) });
-      } else {
-        const { 'review.flags': reviewFlags, ...rest } = fields;
-        const created = await Event.create({ ...rest, review: { flags: reviewFlags, history: [{ decision: 'submitted', at: now }] } });
-        results.push({ externalId, result: 'created', eventId: String(created._id), flags: flags.map(f => f.code) });
+      try {
+        if (existing) {
+          // Setting `location` replaces the whole subdocument, so a building matched earlier is dropped too.
+          await Event.updateOne({ _id: existing._id }, { $set: fields }, { runValidators: true });
+          results.push({ externalId, result: 'updated', eventId: String(existing._id), flags: flags.map(f => f.code) });
+        } else {
+          const { 'review.flags': reviewFlags, ...rest } = fields;
+          const created = await Event.create({ ...rest, review: { flags: reviewFlags, history: [{ decision: 'submitted', at: now }] } });
+          results.push({ externalId, result: 'created', eventId: String(created._id), flags: flags.map(f => f.code) });
+        }
+      } catch (err) {
+        // One listing the model rejects must not fail the whole batch.
+        if (!(err instanceof mongoose.Error.ValidationError)) throw err;
+        const errors = Object.fromEntries(Object.entries(err.errors).map(([path, e]) => [path, [e.message]]));
+        results.push({ externalId, result: 'invalid', eventId: null, flags: [], errors });
       }
     }
 

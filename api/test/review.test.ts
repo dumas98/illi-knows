@@ -194,6 +194,21 @@ describe('Ingestion', () => {
     expect((await Event.findById(id).lean())!.title).toBe('Acoustic covers night (moved)');
   });
 
+  it('re-sends a listing whose place moved off the map, and keeps long room details from failing the batch', async () => {
+    const src = { kind: 'event_board', name: 'OneIllinois' };
+    const first = (await ingest({ source: src, listings: [listing({ externalId: 'oi-1', title: 'Winter swing social', location: 'Illini Union, Room 314' })] })).body as IngestResponse;
+    expect(first.results[0]!.result).toBe('created');
+    const moved = (await ingest({ source: src, listings: [listing({ externalId: 'oi-1', title: 'Winter swing social', location: 'Somewhere off campus' })] })).body as IngestResponse;
+    expect(moved.results[0]).toMatchObject({ result: 'updated', flags: ['location_missing'] });
+    const e = await Event.findById(first.results[0]!.eventId).lean();
+    expect(e!.location).toEqual({ text: 'Somewhere off campus' });
+
+    const long = `Illini Union, ${'Room 2 and the lounge next to it, '.repeat(5)}`.slice(0, 200);
+    const batch = (await ingest({ source: src, listings: [listing({ externalId: 'oi-2', title: 'Lounge open house', location: long }), listing({ externalId: 'oi-3', title: 'Board game night' })] })).body as IngestResponse;
+    expect(batch.counts).toMatchObject({ created: 2, invalid: 0 });
+    expect((await Event.findById(batch.results[0]!.eventId).lean())!.location!.detail!.length).toBeLessThanOrEqual(120);
+  });
+
   it('flags listings that repeat a live event', async () => {
     const live = await Event.findOne({ status: 'published', startsAt: { $gt: new Date(Date.now() + DAY) } }).lean();
     const res = (await ingest({

@@ -37,7 +37,13 @@ export function createApp({ config, verifyToken, logRequests = false, mailer = c
   app.set('trust proxy', 1);
 
   if (logRequests) {
-    app.use(pinoHttp({ autoLogging: { ignore: req => req.url === '/api/health' } }));
+    app.use(
+      pinoHttp({
+        autoLogging: { ignore: req => req.url === '/api/health' },
+        // Keys and sign-in tokens must never reach the logs (Render keeps them).
+        redact: ['req.headers["x-api-key"]', 'req.headers["x-jobs-key"]', 'req.headers.authorization', 'req.headers.cookie']
+      })
+    );
   }
   app.use(helmet());
   app.use(cors({ origin: config.CORS_ORIGINS, methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'], maxAge: 600 }));
