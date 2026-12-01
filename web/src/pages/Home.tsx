@@ -5,21 +5,27 @@ import { SignInForm } from '../auth/SignInForm';
 import { EventMapList } from '../components/EventMapList';
 import { LoadState } from '../components/LoadState';
 import { catClass, dayKey, fmtLongDay } from '../lib/format';
-import { useEvents, usePlaces } from '../queries';
+import { useAllEvents, usePlaces } from '../queries';
 import { usePageTitle } from '../lib/usePageTitle';
 
 const WEEK_MS = 7 * 86_400_000;
+const PREVIEW = 12;
 
 export function Home() {
   usePageTitle(null);
   const { status, me, openSignIn, requireSignIn } = useAuth();
   const navigate = useNavigate();
   const places = usePlaces();
-  const upcoming = useEvents({ limit: 100 });
+  // Every upcoming event (up to 500), so the counts are real now that the feeds bring hundreds.
+  const upcoming = useAllEvents({});
 
   const now = new Date();
   const all = upcoming.data?.items ?? [];
   const week = all.filter(e => Date.parse(e.startsAt) < now.getTime() + WEEK_MS);
+  // The map preview shows the next dozen, preferring events with a place so there are pins to show.
+  const preview = [...week.filter(e => e.place), ...week.filter(e => !e.place)]
+    .slice(0, PREVIEW)
+    .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt));
   const today = all.filter(e => dayKey(e.startsAt) === dayKey(now)).length;
   const signedIn = status === 'signed-in' && me;
   const firstName = me?.name.split(' ')[0] ?? '';
@@ -100,7 +106,14 @@ export function Home() {
           </Link>
         </div>
         <LoadState query={upcoming} empty={week.length === 0} emptyText="Nothing is listed for the next seven days yet. Check back soon.">
-          <EventMapList events={week} places={places.data ?? []} />
+          <EventMapList events={preview} places={places.data ?? []} />
+          {week.length > preview.length && (
+            <p className="row center">
+              <Link className="btn" to="/discover">
+                Browse all {all.length} upcoming events
+              </Link>
+            </p>
+          )}
         </LoadState>
       </section>
 

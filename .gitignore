@@ -14,6 +14,7 @@ ui-debug.log
 __pycache__/
 .venv/
 *.egg-info/
+api/backups/
 .pytest_cache/
 .ruff_cache/
 !web/.env.production

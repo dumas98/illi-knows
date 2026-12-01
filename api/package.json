@@ -17,6 +17,7 @@
     "e2e:api": "tsx test/e2e-server.ts",
     "backfill:checkin": "tsx src/scripts/backfill-checkin.ts",
     "migrate:categories": "tsx src/scripts/migrate-categories.ts",
+    "remove-sample-data": "tsx src/scripts/remove-sample-data.ts",
     "test-reminder": "tsx src/scripts/test-reminder.ts"
   },
   "dependencies": {
