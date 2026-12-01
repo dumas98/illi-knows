@@ -13,6 +13,8 @@ const RsvpSchema = new Schema(
     reminderSentAt: { type: Date },
     /** Failed send attempts for the current reminder. The job gives up after a few. */
     reminderFailures: { type: Number, min: 0, default: 0 },
+    /** Why the last send failed, as the email service put it. Cleared on success. */
+    reminderError: { type: String, maxlength: 500 },
     foundVia: { type: String, enum: FOUND_VIA },
     checkedInAt: { type: Date },
     /** Checked in at the door without an RSVP first. */

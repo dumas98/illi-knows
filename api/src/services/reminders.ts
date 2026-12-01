@@ -89,16 +89,17 @@ export async function sendDueReminders({ mailer, webUrl, allowedEmailDomain, now
           now
         })
       );
-      await Rsvp.updateOne({ _id: claimed._id }, { $set: { reminderFailures: 0 } });
+      await Rsvp.updateOne({ _id: claimed._id }, { $set: { reminderFailures: 0 }, $unset: { reminderError: 1 } });
       run.sent++;
     } catch (err) {
       const failures = (claimed.reminderFailures ?? 0) + 1;
       const giveUp = failures >= MAX_FAILURES;
+      const reminderError = (err instanceof Error ? err.message : String(err)).slice(0, 500);
       await Rsvp.updateOne(
         { _id: claimed._id },
         giveUp
-          ? { $unset: { reminderSentAt: 1 }, $set: { reminderFailures: failures } }
-          : { $unset: { reminderSentAt: 1 }, $set: { reminderFailures: failures, remindAt: new Date(now.getTime() + RETRY_MS) } }
+          ? { $unset: { reminderSentAt: 1 }, $set: { reminderFailures: failures, reminderError } }
+          : { $unset: { reminderSentAt: 1 }, $set: { reminderFailures: failures, reminderError, remindAt: new Date(now.getTime() + RETRY_MS) } }
       );
       run.failed++;
       log(`reminder ${String(claimed._id)} failed (${failures}/${MAX_FAILURES}${giveUp ? ', giving up' : ''}): ${err instanceof Error ? err.message : String(err)}`);

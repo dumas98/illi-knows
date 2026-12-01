@@ -119,6 +119,7 @@ describe('Reminder job', () => {
       const doc = await Rsvp.findById(r._id).lean();
       expect(doc!.reminderFailures).toBe(i);
       expect(doc!.reminderSentAt).toBeUndefined();
+      expect(doc!.reminderError).toBe('provider down');
       if (i < MAX_FAILURES) {
         expect(doc!.remindAt!.getTime()).toBe(now.getTime() + 10 * 60_000);
         expect((await sendDueReminders(opts(down, now))).failed).toBe(0);
