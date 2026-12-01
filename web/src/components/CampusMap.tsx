@@ -38,7 +38,8 @@ interface Props {
 
 const MIN_W = 50;
 const SLOT_PX = 30;
-const CLUSTER_PX = 28;
+/** Pins closer than this (in screen pixels) merge into one "N events" label, which needs about this much room. */
+const CLUSTER_PX = 62;
 const DEFAULT_CENTER = project([-88.2272, 40.1074]);
 
 const maxWidth = (aspect: number) => Math.max(MAP_WIDTH, MAP_HEIGHT * aspect) * 1.05;
@@ -155,7 +156,7 @@ export function CampusMap({ places, events, selectedId = null, highlightId = nul
 
   const onPointerDown = (e: ReactPointerEvent) => {
     if (e.button !== 0) return;
-    (e.currentTarget as Element).setPointerCapture(e.pointerId);
+    // No pointer capture yet: capturing here would send the click to the map instead of the pin under it.
     pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     gesture.current = { moved: false };
   };
@@ -178,6 +179,8 @@ export function CampusMap({ places, events, selectedId = null, highlightId = nul
       const dy = e.clientY - prev.y;
       if (Math.abs(dx) + Math.abs(dy) > 0) {
         if (!gesture.current.moved && Math.hypot(dx, dy) < 3) return;
+        // A drag has started: keep the pointer even if it leaves the map.
+        if (!gesture.current.moved) (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
         gesture.current.moved = true;
         setView(v => clampView({ x: v.x - dx * (v.w / pxWidth), y: v.y - dy * (v.w / pxWidth), w: v.w }, aspect));
       }
@@ -212,15 +215,14 @@ export function CampusMap({ places, events, selectedId = null, highlightId = nul
 
   const openCluster = (c: Cluster) => {
     if (gesture.current.moved) return;
-    const pts = c.members.map(m => m.anchor);
-    const samePlace = c.members.every(m => m.placeKey === c.members[0]!.placeKey);
-    if (samePlace || view.w <= MIN_W * 1.2) {
-      onSelect?.(null);
-      setClusterOpen(c.members.map(m => m.event.id));
-      return;
-    }
+    onSelect?.(null);
+    setClusterOpen(c.members.map(m => m.event.id));
+  };
+
+  /** Zooms in on a group's events, so their pins separate. */
+  const zoomTo = (c: Cluster) => {
     setClusterOpen(null);
-    setView(fitView(pts, aspect, MIN_W * 1.5));
+    setView(fitView(c.members.map(m => m.anchor), aspect, MIN_W * 1.5));
   };
 
   const keyActivate = (e: KeyboardEvent, fn: () => void) => {
@@ -233,6 +235,9 @@ export function CampusMap({ places, events, selectedId = null, highlightId = nul
   const selectedCluster = clusters.find(c => c.members.some(m => m.event.id === selectedId));
   const popupCluster = clusterOpen ? clusters.find(c => c.members.some(m => clusterOpen.includes(m.event.id))) : undefined;
   const popupAt = showPopup ? (popupCluster ?? selectedCluster) : undefined;
+  const pxHeight = pxWidth / aspect;
+  // Open toward the side with more room.
+  const popupBelow = !!popupAt && popupAt.sy < pxHeight / 2;
   const labelAll = upp < 0.38;
   const labelEvents = upp < 1.1;
 
@@ -311,6 +316,8 @@ export function CampusMap({ places, events, selectedId = null, highlightId = nul
             );
           }
           const hot = c.members.some(m => m.event.id === highlightId || m.event.id === selectedId);
+          const label = `${c.members.length} events`;
+          const w = 16 + label.length * 7.4;
           return (
             <g
               key={c.members.map(m => m.event.id).join('-')}
@@ -318,13 +325,13 @@ export function CampusMap({ places, events, selectedId = null, highlightId = nul
               transform={`translate(${x} ${y - 14 * upp}) scale(${upp})`}
               tabIndex={0}
               role="button"
-              aria-label={`${c.members.length} events: ${c.members.map(m => m.n).join(', ')}. Select to see them.`}
+              aria-label={`${label}: ${c.members.map(m => m.n).join(', ')}. Select to see them.`}
               onClick={() => openCluster(c)}
               onKeyDown={e => keyActivate(e, () => openCluster(c))}
             >
-              <circle r={16} />
+              <rect x={-w / 2} y={-14} width={w} height={28} rx={14} />
               <text y={5} textAnchor="middle">
-                {c.members.length}
+                {label}
               </text>
             </g>
           );
@@ -348,7 +355,15 @@ export function CampusMap({ places, events, selectedId = null, highlightId = nul
       </a>
 
       {popupAt && (
-        <div className={`mpop${popupAt.sy < 150 ? ' below' : ''}`} style={{ left: Math.min(Math.max(popupAt.sx, 130), pxWidth - 130), top: popupAt.sy < 150 ? popupAt.sy + 8 : popupAt.sy - 40 }}>
+        <div
+          className={`mpop${popupBelow ? ' below' : ''}`}
+          style={{
+            left: Math.min(Math.max(popupAt.sx, 130), pxWidth - 130),
+            top: popupBelow ? popupAt.sy + 8 : popupAt.sy - 40,
+            // Fit the space on that side, so the banner never runs past the edge of the map.
+            maxHeight: Math.max(120, popupBelow ? pxHeight - popupAt.sy - 16 : popupAt.sy - 48)
+          }}
+        >
           <button
             className="mpop-x"
             type="button"
@@ -360,6 +375,11 @@ export function CampusMap({ places, events, selectedId = null, highlightId = nul
           >
             &times;
           </button>
+          {popupCluster && (
+            <span className="small strong">
+              {popupCluster.members.length} events{popupCluster.members.every(m => m.placeKey === popupCluster.members[0]!.placeKey) ? ' here' : ' nearby'}
+            </span>
+          )}
           {(popupCluster ? popupCluster.members : popupAt.members.filter(m => m.event.id === selectedId)).slice(0, 6).map(m => (
             <div key={m.event.id} className="mpop-item">
               <span className="when">
@@ -374,6 +394,11 @@ export function CampusMap({ places, events, selectedId = null, highlightId = nul
               </Link>
             </div>
           ))}
+          {popupCluster && (popupCluster.members.length > 6 || popupCluster.members.some(m => m.placeKey !== popupCluster.members[0]!.placeKey)) && (
+            <button className="btn btn-sm" type="button" onClick={() => zoomTo(popupCluster)}>
+              {popupCluster.members.length > 6 ? `Zoom in to see all ${popupCluster.members.length}` : 'Zoom in'}
+            </button>
+          )}
         </div>
       )}
     </div>

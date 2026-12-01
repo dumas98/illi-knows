@@ -154,7 +154,7 @@ export function Layout() {
       </main>
       <footer className="site">
         <div className="wrap">
-          Illi-Knows is a student class project. It isn&apos;t affiliated with or endorsed by the University of Illinois. Events shown during development are made up.
+          Illi-Knows is a student class project. It isn&apos;t affiliated with or endorsed by the University of Illinois. Events come from OneIllinois, the campus calendar, Grainger seminars and student organizers, and each one is checked before it appears here.
         </div>
       </footer>
       <SignInDialog />
