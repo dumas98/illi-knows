@@ -69,7 +69,7 @@ Checked on 2026-12-01 (7.4 MB):
 | Location | **hidden for 1,540 of the 1,578 upcoming events** ("Sign in to download the location") |
 | Refresh | the feed says `X-PUBLISHED-TTL:PT1H`; read it at most once a day |
 
-**Filters** (most events are internal): keep the next 14 days, then skip
+**Filters** (most events are internal): keep the next 60 days (14 at first; widened on 2026-12-01 once "Approve all" existed), then skip
 
 - the category `Meeting` or `Training`;
 - titles containing meeting(s), practice, rehearsal, exec, e-board, office hours, GBM, general body, committee, tryout, advising, weekly, or "(COPY)".
@@ -264,6 +264,10 @@ Before trusting it, collect about 30 real items: 20 flyers and 10 emails, includ
 | E3 | Flyer folder + Lumen vision extraction + eval set of 20 flyers | A dropped Instagram screenshot shows up in review with the right date, place, category, and free-food tag |
 | E4 | Email inbox (IMAP), multi-event emails, attachments | A forwarded newsletter becomes several listings |
 | E5 | "Submit a flyer" in the app, or Instagram business discovery; venue pages if still needed | Club posts arrive without anyone saving screenshots |
+
+### Window: 60 days
+
+Since 2026-12-01 the extractor looks 60 days ahead (`--days`). With that day's feeds: 346 OneIllinois, 155 campus calendar and 24 Grainger listings (14 days gave 308, 97 and 22; finals and winter break keep the difference small). Through May, OneIllinois alone would be about 500. The limit stays because approved events don't take later changes from the source.
 
 ### E1 result (2026-12-01)
 

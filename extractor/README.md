@@ -32,7 +32,7 @@ cp .env.example .env   # then fill in INGEST_API_KEY
 
 - `--dry-run` reads and filters but sends nothing. Add `--out listings.json` to see exactly what would be sent.
 - `--source oneillinois`, `--source campus` or `--source grainger` runs one source (repeatable).
-- `--days 7` looks a week ahead instead of two.
+- `--days 14` looks two weeks ahead instead of the default 60. Once an event is approved, later changes to it at the source aren't picked up, so a much longer window approves events that may still move.
 - `--file oneillinois=saved.ics` reads a saved feed instead of downloading it.
 
 Each run prints what it read, what it skipped and why, how categories were chosen, and what the API did with the listings (created, updated, unchanged, invalid, and the flags it raised). Re-running is safe: the API updates listings that are still waiting for review and leaves reviewed ones alone.

@@ -1,4 +1,4 @@
-"""Command line: python -m extractor run [--source oneillinois] [--days 14] [--dry-run]."""
+"""Command line: python -m extractor run [--source oneillinois] [--days 60] [--dry-run]."""
 
 from __future__ import annotations
 
@@ -39,7 +39,7 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     run.add_argument(
         "--source", choices=sorted(SOURCES), action="append", help="Only these sources (repeatable). Default: all."
     )
-    run.add_argument("--days", type=int, default=14, help="How many days ahead to look. Default: 14.")
+    run.add_argument("--days", type=int, default=60, help="How many days ahead to look. Default: 60.")
     run.add_argument(
         "--file",
         action="append",

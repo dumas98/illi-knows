@@ -12,7 +12,7 @@ on:
         default: true
       days:
         description: Days ahead to look
-        default: '14'
+        default: '60'
 
 permissions:
   contents: read
