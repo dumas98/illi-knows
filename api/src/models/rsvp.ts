@@ -15,6 +15,8 @@ const RsvpSchema = new Schema(
     reminderFailures: { type: Number, min: 0, default: 0 },
     foundVia: { type: String, enum: FOUND_VIA },
     checkedInAt: { type: Date },
+    /** Checked in at the door without an RSVP first. */
+    walkIn: { type: Boolean, default: false },
     cancelledAt: { type: Date }
   },
   { timestamps: true, versionKey: false }

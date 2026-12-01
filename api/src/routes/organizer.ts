@@ -1,14 +1,36 @@
 import { Router } from 'express';
 import type { Types } from 'mongoose';
-import { FOUND_VIA, FOUND_VIA_LABELS, type EventStatus, type FoundVia, type InsightsDTO } from '@illi-knows/shared';
+import { CHECKIN_QR_SECONDS, FOUND_VIA, FOUND_VIA_LABELS, type CheckInStatusDTO, type EventStatus, type FoundVia, type InsightsDTO } from '@illi-knows/shared';
+import { z } from 'zod';
 import { currentUser, requireUser } from '../auth/middleware.js';
 import { HttpError, notFound, unauthorized } from '../lib/errors.js';
 import { toOrganizerEvent, type LeanOrganizerEvent } from '../lib/organizerEvent.js';
 import { objectId, parse } from '../lib/validate.js';
 import { Event, Organization, Rsvp, User, type UserDoc } from '../models/index.js';
+import { checkInKeys, checkInWindow, qrToken } from '../services/checkin.js';
 import { EventBody, rescheduleReminders, toFields } from '../services/eventInput.js';
 
 const DAY = 86_400_000;
+
+const CheckInSettings = z
+  .object({
+    enabled: z.boolean().optional(),
+    /** Open check-in now instead of 30 minutes before the start. */
+    openNow: z.literal(true).optional(),
+    /** Replace the code and QR secret, e.g. after the code was shared. */
+    newCode: z.literal(true).optional()
+  })
+  .strict();
+
+/** Turning check-in on makes a code and QR secret the first time; turning it off keeps them. */
+async function setCheckIn(id: Types.ObjectId, enabled: boolean): Promise<void> {
+  if (!enabled) {
+    await Event.updateOne({ _id: id }, { $set: { 'checkIn.enabled': false } });
+    return;
+  }
+  const e = await Event.findById(id).select('checkIn.code').lean();
+  await Event.updateOne({ _id: id }, { $set: { 'checkIn.enabled': true, ...(e?.checkIn?.code ? {} : checkInKeys()) } });
+}
 
 function me(res: Parameters<typeof currentUser>[0]): UserDoc {
   const user = currentUser(res);
@@ -29,7 +51,7 @@ async function loadManaged(user: UserDoc, id: Types.ObjectId): Promise<LeanOrgan
   return e;
 }
 
-export function organizerRouter(): Router {
+export function organizerRouter({ webUrl }: { webUrl: string }): Router {
   const router = Router();
   router.use(requireUser);
 
@@ -61,6 +83,7 @@ export function organizerRouter(): Router {
       status,
       review: { flags, history: body.submit ? [{ decision: 'submitted', by: user._id, at: now }] : [] }
     });
+    if (body.checkIn) await setCheckIn(created._id, true);
     if (!user.roles.includes('organizer')) await User.updateOne({ _id: user._id }, { $addToSet: { roles: 'organizer' } });
     res.status(201).json(toOrganizerEvent(await loadManaged(user, created._id)));
   });
@@ -85,6 +108,7 @@ export function organizerRouter(): Router {
       ...(submit ? { $push: { 'review.history': { decision: 'submitted', by: user._id, at: now } } } : {})
     };
     await Event.updateOne({ _id: id }, update, { runValidators: true });
+    if (body.checkIn !== undefined && body.checkIn !== !!existing.checkIn?.enabled) await setCheckIn(id, body.checkIn);
     if (fields.startsAt.getTime() !== existing.startsAt.getTime()) await rescheduleReminders(id, fields.startsAt);
     res.json(toOrganizerEvent(await loadManaged(user, id)));
   });
@@ -96,6 +120,52 @@ export function organizerRouter(): Router {
     await Rsvp.deleteMany({ event: id });
     await Event.deleteOne({ _id: id });
     res.status(204).end();
+  });
+
+  const checkInStatus = async (user: UserDoc, id: Types.ObjectId): Promise<CheckInStatusDTO> => {
+    await loadManaged(user, id);
+    const e = await Event.findById(id).select('+checkIn.secret title status startsAt endsAt checkIn.enabled checkIn.code checkIn.openedAt').lean();
+    if (!e) throw notFound('Event not found.');
+    const now = new Date();
+    const { opensAt, closesAt } = checkInWindow(e);
+    const [checkedIn, walkIns, going] = await Promise.all([
+      Rsvp.countDocuments({ event: id, checkedInAt: { $exists: true } }),
+      Rsvp.countDocuments({ event: id, walkIn: true, checkedInAt: { $exists: true } }),
+      Rsvp.countDocuments({ event: id, going: true })
+    ]);
+    const enabled = !!e.checkIn?.enabled && !!e.checkIn.secret;
+    const open = enabled && e.status === 'published' && now >= opensAt && now <= closesAt;
+    return {
+      eventId: String(id),
+      title: e.title,
+      enabled,
+      published: e.status === 'published',
+      opensAt: opensAt.toISOString(),
+      closesAt: closesAt.toISOString(),
+      open,
+      code: enabled ? (e.checkIn?.code ?? null) : null,
+      qrUrl: open ? `${webUrl.replace(/\/$/, '')}/checkin/${String(id)}?t=${qrToken(String(id), e.checkIn!.secret!, now)}` : null,
+      refreshInSeconds: Math.min(15, CHECKIN_QR_SECONDS),
+      checkedIn,
+      walkIns,
+      going
+    };
+  };
+
+  router.get('/events/:id/checkin', async (req, res) => {
+    res.json(await checkInStatus(me(res), parse(objectId, req.params.id)));
+  });
+
+  router.put('/events/:id/checkin', async (req, res) => {
+    const user = me(res);
+    const id = parse(objectId, req.params.id);
+    const e = await loadManaged(user, id);
+    if (e.endsAt < new Date()) throw new HttpError(409, 'event_ended', 'This event has ended.');
+    const body = parse(CheckInSettings, req.body);
+    if (body.enabled !== undefined) await setCheckIn(id, body.enabled);
+    if (body.openNow) await Event.updateOne({ _id: id }, { $set: { 'checkIn.openedAt': new Date() } });
+    if (body.newCode) await Event.updateOne({ _id: id }, { $set: checkInKeys() });
+    res.json(await checkInStatus(user, id));
   });
 
   router.get('/events/:id/insights', async (req, res) => {
@@ -114,7 +184,8 @@ export function organizerRouter(): Router {
     const via = new Map<FoundVia, number>();
     for (const r of rsvps) via.set(r.foundVia ?? 'other', (via.get(r.foundVia ?? 'other') ?? 0) + 1);
 
-    const past = await Event.find({ ...(await scopeFor(user)), status: 'published', endsAt: { $lt: new Date() } })
+    // Only events that used check-in have attendance to compare.
+    const past = await Event.find({ ...(await scopeFor(user)), status: 'published', 'checkIn.enabled': true, endsAt: { $lt: new Date() } })
       .sort({ startsAt: -1 })
       .limit(8)
       .select('title startsAt stats')

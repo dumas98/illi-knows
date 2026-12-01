@@ -78,7 +78,8 @@ const detail = (viewer: EventDetailDTO['viewer']): EventDetailDTO => ({
   ...summary('e1', 'Battle of the bands', 3, { viewer }),
   description: 'Six bands.',
   status: 'published',
-  publishedAt: null
+  publishedAt: null,
+  checkIn: { enabled: false, opensAt: inDays(3), closesAt: inDays(3, 3) }
 });
 
 function jsonResponse(body: unknown) {
@@ -87,14 +88,14 @@ function jsonResponse(body: unknown) {
 
 describe('RSVP panel', () => {
   it('offers RSVP and RSVP anonymously before you RSVP', () => {
-    wrap(<RsvpPanel event={detail({ going: false, anonymous: false, inCalendar: false, reminder: 'none' })} />, authValue(true));
+    wrap(<RsvpPanel event={detail({ going: false, anonymous: false, inCalendar: false, reminder: 'none', checkedIn: false })} />, authValue(true));
     expect(screen.getByRole('button', { name: 'RSVP' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'RSVP anonymously' })).toBeTruthy();
     expect(screen.getByLabelText('Remind me')).toBeTruthy();
   });
 
   it('shows cancel, the anonymous switch, and the saved reminder once you are going', () => {
-    wrap(<RsvpPanel event={detail({ going: true, anonymous: true, inCalendar: true, reminder: '1d' })} />, authValue(true));
+    wrap(<RsvpPanel event={detail({ going: true, anonymous: true, inCalendar: true, reminder: '1d', checkedIn: false })} />, authValue(true));
     expect(screen.getByText('Going anonymously')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Cancel RSVP' })).toBeTruthy();
     expect((screen.getByLabelText('Keep my RSVP anonymous') as HTMLInputElement).checked).toBe(true);
@@ -103,9 +104,9 @@ describe('RSVP panel', () => {
   });
 
   it('sends an anonymous RSVP to the API and shows Undo', async () => {
-    const fetchMock = vi.fn((_url: string, _init?: RequestInit) => jsonResponse(detail({ going: true, anonymous: true, inCalendar: false, reminder: 'none' })));
+    const fetchMock = vi.fn((_url: string, _init?: RequestInit) => jsonResponse(detail({ going: true, anonymous: true, inCalendar: false, reminder: 'none', checkedIn: false })));
     vi.stubGlobal('fetch', fetchMock);
-    wrap(<RsvpPanel event={detail({ going: false, anonymous: false, inCalendar: false, reminder: 'none' })} />, authValue(true));
+    wrap(<RsvpPanel event={detail({ going: false, anonymous: false, inCalendar: false, reminder: 'none', checkedIn: false })} />, authValue(true));
     fireEvent.click(screen.getByRole('button', { name: 'RSVP anonymously' }));
     await waitFor(() => expect(screen.getByText(/You're going to Battle of the bands anonymously/)).toBeTruthy());
     const call = fetchMock.mock.calls.find(([url]) => url.endsWith('/api/events/e1/rsvp'));
@@ -128,7 +129,7 @@ describe('Event page', () => {
       'fetch',
       vi.fn((url: string) => {
         if (url.includes('/attendees')) return jsonResponse({ total: 120, shown: [{ id: 'a', name: 'Ana Ruiz', initials: 'AR' }] });
-        if (url.includes('/api/events/e1')) return jsonResponse(detail({ going: true, anonymous: true, inCalendar: false, reminder: 'none' }));
+        if (url.includes('/api/events/e1')) return jsonResponse(detail({ going: true, anonymous: true, inCalendar: false, reminder: 'none', checkedIn: false }));
         return jsonResponse([]);
       })
     );
@@ -156,8 +157,8 @@ describe('Planner', () => {
   const planner: PlannerDTO = {
     semester: 'Fall 2026',
     upcoming: [
-      summary('e1', 'Open mic night', 1, { viewer: { going: true, anonymous: false, inCalendar: true, reminder: '1d' } }),
-      summary('e2', 'Late-night pancake study break', 4, { viewer: { going: true, anonymous: true, inCalendar: false, reminder: 'none' }, category: 'Food' })
+      summary('e1', 'Open mic night', 1, { viewer: { going: true, anonymous: false, inCalendar: true, reminder: '1d', checkedIn: false } }),
+      summary('e2', 'Late-night pancake study break', 4, { viewer: { going: true, anonymous: true, inCalendar: false, reminder: 'none', checkedIn: false }, category: 'Food' })
     ],
     stats: { upcoming: 2, attendedThisSemester: 5, remindersSet: 1, inCalendar: 1 },
     attendedByMonth: [

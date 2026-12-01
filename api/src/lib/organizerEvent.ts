@@ -26,6 +26,7 @@ export function toOrganizerEvent(e: LeanOrganizerEvent, now = new Date()): Organ
     },
     submittedAt: submitted?.at?.toISOString() ?? null,
     updatedAt: (e.updatedAt ?? e.startsAt).toISOString(),
-    editable: !ended && status !== 'rejected' && status !== 'cancelled'
+    editable: !ended && status !== 'rejected' && status !== 'cancelled',
+    checkInEnabled: !!e.checkIn?.enabled
   };
 }

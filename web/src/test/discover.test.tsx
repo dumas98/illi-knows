@@ -137,7 +137,7 @@ describe('Discover page', () => {
   it('draws the week grid, includes earlier days, and moves between weeks', async () => {
     const monday = weekStartKey(dayKey(new Date()));
     const tuesdayNoon = new Date(campusMidnight(addDaysKey(monday, 1)).getTime() + 12 * 3_600_000).toISOString();
-    const fetchMock = stubApi([event('w1', 'Jazz combo recital', tuesdayNoon, 2, { viewer: { going: true, anonymous: false, inCalendar: false, reminder: 'none' } })]);
+    const fetchMock = stubApi([event('w1', 'Jazz combo recital', tuesdayNoon, 2, { viewer: { going: true, anonymous: false, inCalendar: false, reminder: 'none', checkedIn: false } })]);
     renderDiscover('/discover?view=week');
     await waitFor(() => expect(screen.getByRole('link', { name: /^12:00 pm Jazz combo recital, .*, you’re going$/ })).toBeTruthy());
     expect(screen.getByText('1 event this week')).toBeTruthy();

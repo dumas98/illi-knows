@@ -65,6 +65,11 @@ function Actions({ event }: { event: OrganizerEventDTO }) {
           Edit
         </Link>
       )}
+      {!event.ended && event.status !== 'rejected' && event.status !== 'cancelled' && (
+        <Link className="btn btn-sm" to={`/organize/${event.id}/checkin`} aria-label={`Check-in for ${event.title}`}>
+          Check-in
+        </Link>
+      )}
       {event.status === 'published' && (
         <Link className="btn btn-sm" to={`/insights/${event.id}`} aria-label={`Insights for ${event.title}`}>
           Insights
@@ -106,6 +111,7 @@ function EventsTable({ events }: { events: OrganizerEventDTO[] }) {
               </td>
               <td>
                 <StatusPill event={e} />
+                {e.checkInEnabled && <div className="small muted ctag">Check-in on</div>}
               </td>
               <td className="num">{e.status === 'published' ? e.stats.going : '–'}</td>
               <td>

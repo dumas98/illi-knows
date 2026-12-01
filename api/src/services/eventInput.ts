@@ -25,19 +25,20 @@ export const EventBody = z
     isFree: z.boolean().default(true),
     priceDollars: z.number().min(0).max(10_000).nullable().default(null),
     priceNote: z.string().trim().max(80).default(''),
-    submit: z.boolean().default(false)
+    submit: z.boolean().default(false),
+    checkIn: z.boolean().optional()
   })
   .strict();
 export type EventBody = z.infer<typeof EventBody>;
 
 
-export const TipBody = EventBody.omit({ organizationId: true, submit: true }).extend({
+export const TipBody = EventBody.omit({ organizationId: true, submit: true, checkIn: true }).extend({
   hostName: z.string().trim().min(1, 'Enter who is hosting it.').max(100)
 });
 export type TipBody = z.infer<typeof TipBody>;
 
 /** The fields both forms share. Tips have no organization and are always "submitted". */
-type FormBody = Omit<EventBody, 'organizationId' | 'submit'> & { organizationId?: Types.ObjectId | null; submit: boolean };
+type FormBody = Omit<EventBody, 'organizationId' | 'submit' | 'checkIn'> & { organizationId?: Types.ObjectId | null; submit: boolean };
 
 export function fieldError(field: keyof EventBody | 'hostName', message: string): HttpError {
   return new HttpError(400, 'invalid_request', message, { [field]: [message] });

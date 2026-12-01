@@ -3,6 +3,8 @@ import { Link, RouterProvider, createBrowserRouter, useRouteError } from 'react-
 import { AuthProvider } from './auth/AuthProvider';
 import { Layout } from './components/Layout';
 import { Discover } from './pages/Discover';
+import { CheckInLanding } from './pages/CheckInLanding';
+import { CheckInScreen } from './pages/CheckInScreen';
 import { EventForm, TipForm } from './pages/EventForm';
 import { EventPage } from './pages/EventPage';
 import { Home } from './pages/Home';
@@ -69,6 +71,8 @@ const router = createBrowserRouter([
       { path: '/organize', element: <Organize /> },
       { path: '/organize/new', element: <EventForm /> },
       { path: '/organize/:id/edit', element: <EventForm /> },
+      { path: '/organize/:id/checkin', element: <CheckInScreen /> },
+      { path: '/checkin/:id', element: <CheckInLanding /> },
       { path: '/insights', element: <Insights /> },
       { path: '/insights/:id', element: <Insights /> },
       { path: '/review', element: <Review /> },

@@ -18,7 +18,7 @@ function PastChart({ past }: { past: InsightsDTO['past'] }) {
     <section className="panel">
       <h3>RSVPs and check-ins across your past events</h3>
       {past.length === 0 ? (
-        <p className="muted small">Numbers show up here after your first event ends.</p>
+        <p className="muted small">Events that used check-in show up here after they end. Check-in is optional, so events without it aren&apos;t compared.</p>
       ) : (
         <>
           <div className="legend" aria-hidden="true">
@@ -164,16 +164,36 @@ export function Insights() {
             <span className="num">{e ? e.stats.going : '–'}</span>
             <span className="sub">{e ? `${pct(e.stats.going, e.stats.views)} of viewers · ${e.stats.anonymous} anonymous` : ' '}</span>
           </div>
-          <div className="tile">
-            <span className="lab">Checked in</span>
-            <span className="num">{e?.ended ? e.stats.checkedIn : '–'}</span>
-            <span className="sub">{e?.ended ? 'Counted at the door' : 'Counted after the event'}</span>
-          </div>
-          <div className="tile">
-            <span className="lab">Show-up rate</span>
-            <span className="num">{e?.ended ? pct(e.stats.checkedIn, e.stats.going) : '–'}</span>
-            <span className="sub">{e?.ended ? 'Of people who RSVPed' : 'Available after the event'}</span>
-          </div>
+          {e && !e.checkInEnabled ? (
+            <div className="tile tile-wide">
+              <span className="lab">Attendance</span>
+              <span className="num">Check-in off</span>
+              <span className="sub">
+                {e.ended ? (
+                  'This event didn’t use check-in, so there’s no attendance count.'
+                ) : (
+                  <>
+                    Turn on check-in to count who shows up. <Link to={`/organize/${e.id}/checkin`}>Set it up</Link>
+                  </>
+                )}
+              </span>
+            </div>
+          ) : (
+            <>
+              <div className="tile">
+                <span className="lab">Checked in</span>
+                <span className="num">{e ? e.stats.checkedIn : '–'}</span>
+                <span className="sub">
+                  {e?.ended ? 'Counted at the door' : e ? <Link to={`/organize/${e.id}/checkin`}>Open the check-in screen</Link> : ' '}
+                </span>
+              </div>
+              <div className="tile">
+                <span className="lab">Show-up rate</span>
+                <span className="num">{e?.ended ? pct(e.stats.checkedIn, e.stats.going) : '–'}</span>
+                <span className="sub">{e?.ended ? 'Of people who RSVPed' : 'Available after the event'}</span>
+              </div>
+            </>
+          )}
         </div>
       </section>
       <LoadState query={insights} empty={false} emptyText="">

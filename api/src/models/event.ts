@@ -65,6 +65,16 @@ const EventSchema = new Schema(
       note: { type: String, trim: true, maxlength: 1000 },
       history: { type: [ReviewEntrySchema], default: [] }
     },
+    /** Door check-in. Off unless the organizer turns it on. */
+    checkIn: {
+      enabled: { type: Boolean, default: false },
+      /** Short code shown at the door, e.g. "K7QPM". */
+      code: { type: String, trim: true },
+      /** Signs the QR tokens. Never sent to the website. */
+      secret: { type: String, select: false },
+      /** Set when the organizer opens check-in early. */
+      openedAt: { type: Date }
+    },
     stats: {
       goingCount: { type: Number, min: 0, default: 0 },
       anonymousCount: { type: Number, min: 0, default: 0 },

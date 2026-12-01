@@ -23,6 +23,7 @@ interface FormState {
   locationText: string;
   organizationId: string;
   hostName: string;
+  checkIn: boolean;
   isFree: boolean;
   price: string;
   priceNote: string;
@@ -63,6 +64,7 @@ function initialState(e: OrganizerEventDTO | undefined, defaultOrg: string, toda
       locationText: '',
       organizationId: defaultOrg,
       hostName: '',
+      checkIn: false,
       isFree: true,
       price: '',
       priceNote: ''
@@ -81,6 +83,7 @@ function initialState(e: OrganizerEventDTO | undefined, defaultOrg: string, toda
     locationText: e.place ? '' : e.locationText,
     organizationId: e.host.organizationId ?? '',
     hostName: e.host.name,
+    checkIn: e.checkInEnabled,
     isFree: e.price.isFree,
     price: e.price.amountCents ? String(e.price.amountCents / 100) : '',
     priceNote: e.price.note ?? ''
@@ -167,7 +170,8 @@ function FormBody({ event, today, mode = 'event' }: { event?: OrganizerEventDTO;
       isFree: f.isFree,
       priceDollars: f.isFree ? null : Number(f.price),
       priceNote: f.isFree ? '' : f.priceNote,
-      submit: sendForReview
+      submit: sendForReview,
+      checkIn: f.checkIn
     };
     setErrors({});
     const onError = (err: Error) => {
@@ -176,7 +180,7 @@ function FormBody({ event, today, mode = 'event' }: { event?: OrganizerEventDTO;
       } else setErrors({ form: err.message || 'Something went wrong. Try again.' });
     };
     if (tip) {
-      const { organizationId: _org, submit: _submit, ...rest } = input;
+      const { organizationId: _org, submit: _submit, checkIn: _checkIn, ...rest } = input;
       const tipInput: TipInput = { ...rest, hostName: f.hostName };
       addTip.mutate(tipInput, {
         onSuccess: saved => {
@@ -357,6 +361,16 @@ function FormBody({ event, today, mode = 'event' }: { event?: OrganizerEventDTO;
             <input id={id('pnote')} type="text" value={f.priceNote} maxLength={80} placeholder="Pay at the door" onChange={e => set('priceNote', e.target.value)} />
           </Field>
         </div>
+      )}
+
+      {!tip && (
+        <label className="check check-hint">
+          <input type="checkbox" checked={f.checkIn} onChange={e => set('checkIn', e.target.checked)} />
+          <span>
+            Check people in at the door
+            <span className="small muted">Optional. Shows a QR code and a short code during the event, so Insights can count who showed up.</span>
+          </span>
+        </label>
       )}
 
       <p className="small muted">

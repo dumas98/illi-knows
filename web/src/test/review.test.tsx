@@ -42,6 +42,7 @@ function item(id: string, title: string, extra: Partial<ReviewItemDTO> = {}): Re
     submittedAt: soon,
     updatedAt: soon,
     editable: true,
+    checkInEnabled: false,
     from: 'Instagram, @acousticclub',
     flags: [],
     lastDecision: null,

@@ -45,6 +45,7 @@ function oe(id: string, title: string, day: number, extra: Partial<OrganizerEven
     submittedAt: null,
     updatedAt: inDays(-3),
     editable: day >= 0,
+    checkInEnabled: false,
     ...extra
   };
 }
@@ -54,7 +55,7 @@ const EVENTS = [
   oe('e2', 'Vinyl swap meet', 8, { status: 'in_review', stats: { going: 0, anonymous: 0, checkedIn: 0, views: 0 } }),
   oe('e3', 'Karaoke night', 10, { status: 'changes_requested', reviewNote: 'Add a location', place: null, locationText: '', locationDetail: null }),
   oe('e4', 'Songwriting workshop', 12, { status: 'draft' }),
-  oe('e5', 'Fall showcase', -20, { stats: { going: 131, anonymous: 4, checkedIn: 96, views: 870 } })
+  oe('e5', 'Fall showcase', -20, { stats: { going: 131, anonymous: 4, checkedIn: 96, views: 870 }, checkInEnabled: true })
 ];
 
 type Handler = (url: URL, init?: RequestInit) => unknown;

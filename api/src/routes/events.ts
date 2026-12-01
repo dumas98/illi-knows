@@ -8,6 +8,7 @@ import { toIcs } from '../lib/ics.js';
 import { toEventDetail, toEventSummary, toViewer, type LeanEvent, type LeanRsvp } from '../lib/serialize.js';
 import { objectId, parse } from '../lib/validate.js';
 import { Event, Organization, Place, Rsvp, type UserDoc } from '../models/index.js';
+import { checkIn } from '../services/checkin.js';
 import { updateRsvp } from '../services/rsvps.js';
 import { initials } from '../services/users.js';
 
@@ -33,6 +34,11 @@ const RsvpBody = z
     foundVia: z.enum(FOUND_VIA).optional()
   })
   .strict();
+
+const CheckInBody = z
+  .object({ code: z.string().trim().max(20).optional(), token: z.string().trim().max(64).optional() })
+  .strict()
+  .refine(b => b.code || b.token, { message: 'Enter the code from the door.', path: ['code'] });
 
 const AttendeesQuery = z.object({
   limit: z.coerce.number().int().min(1).max(50).default(12)
@@ -127,6 +133,14 @@ export function eventsRouter({ webUrl }: { webUrl: string }): Router {
     if (e.status === 'published') await Event.updateOne({ _id: id }, { $inc: { 'stats.viewCount': 1 } });
     const rsvp = user ? await Rsvp.findOne({ user: user._id, event: id }).lean<LeanRsvp>() : null;
     res.json(toEventDetail(e, toViewer(rsvp)));
+  });
+
+  router.post('/:id/checkin', requireUser, async (req, res) => {
+    const id = parse(objectId, req.params.id);
+    const user = currentUser(res);
+    if (!user) throw unauthorized();
+    await checkIn(user, id, parse(CheckInBody, req.body ?? {}));
+    res.json(await detailFor(id, user));
   });
 
   router.put('/:id/rsvp', requireUser, async (req, res) => {

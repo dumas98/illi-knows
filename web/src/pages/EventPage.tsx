@@ -9,6 +9,7 @@ import { useAttendees, useEvent, usePlaces, useRsvp } from '../queries';
 import { useToast } from '../toast-context';
 import { usePageTitle } from '../lib/usePageTitle';
 import { Select } from '../components/Menu';
+import { CheckInBox } from '../components/CheckInBox';
 
 const ICONS = {
   cal: (
@@ -200,6 +201,7 @@ export function EventPage() {
   const event = useEvent(id);
   usePageTitle(event.data?.title ?? (event.isError ? 'Event not found' : 'Event'));
   const places = usePlaces();
+  const [now] = useState(() => Date.now());
   const toast = useToast();
 
   if (event.isPending) return <div className="skeleton">Loading event…</div>;
@@ -303,6 +305,7 @@ export function EventPage() {
           </div>
           <hr className="divider" />
           {e.status === 'published' ? <RsvpPanel event={e} /> : <p className="small muted">RSVPs open once the event is published.</p>}
+          <CheckInBox event={e} now={now} />
           <button className="btn" type="button" onClick={copyLink}>
             Copy link
           </button>

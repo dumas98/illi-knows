@@ -105,6 +105,37 @@ test('Alex approves it, and it shows up on Discover', async ({ page }) => {
   await expect(page.locator('.hcard', { hasText: TITLE })).toBeVisible();
 });
 
+test('Tim opens check-in at the door and Denise checks in with the code', async ({ browser }) => {
+  // Separate browser contexts, like two phones: each keeps its own demo persona.
+  const timContext = await browser.newContext();
+  const tim = await timContext.newPage();
+  await tim.goto('/');
+  await viewAs(tim, 'Tim, organizer');
+  await tim.getByRole('link', { name: 'Check-in for Battle of the bands' }).click();
+  await expect(tim.getByRole('heading', { name: 'Battle of the bands' })).toBeVisible();
+  await expect(tim.getByLabel('Check people in at the door')).toBeChecked();
+  await expectAccessible(tim, 'the check-in screen');
+  await tim.getByRole('button', { name: 'Open check-in now' }).click();
+  await expect(tim.getByRole('img', { name: 'QR code for checking in' })).toBeVisible();
+  const code = (await tim.locator('.ccode').textContent())!.trim();
+  const before = Number(await tim.locator('.ctiles .num').first().textContent());
+
+  const deniseContext = await browser.newContext();
+  const denise = await deniseContext.newPage();
+  await denise.goto('/');
+  await viewAs(denise, 'Denise, student');
+  const eventUrl = tim.url().replace(/\/organize\/(\w+)\/checkin$/, '/events/$1');
+  await denise.goto(eventUrl);
+  await denise.getByLabel('Check in at the door').fill(code.toLowerCase());
+  await denise.getByRole('button', { name: 'Check in' }).click();
+  await expect(denise.getByText("You're checked in", { exact: true })).toBeVisible();
+
+  await tim.reload();
+  await expect(tim.locator('.ctiles .num').first()).toHaveText(String(before + 1));
+  await timContext.close();
+  await deniseContext.close();
+});
+
 test('nothing scrolls sideways on a phone', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   for (const path of ['/', '/discover', '/discover?view=week', '/discover?view=map', '/planner', '/organize', '/review']) {

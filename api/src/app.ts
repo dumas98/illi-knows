@@ -92,7 +92,7 @@ export function createApp({ config, verifyToken, logRequests = false, mailer = c
   app.use('/api/events', eventsRouter({ webUrl: config.PUBLIC_WEB_URL }));
   app.use('/api/places', placesRouter());
   app.use('/api/me', meRouter());
-  app.use('/api/organizer', organizerRouter());
+  app.use('/api/organizer', organizerRouter({ webUrl: config.PUBLIC_WEB_URL }));
   app.use('/api/review', reviewRouter());
   app.use('/api/ingest', ingestRouter({ apiKey: config.INGEST_API_KEY }));
   app.use('/api/jobs', jobsRouter({ apiKey: config.JOBS_API_KEY, mailer, webUrl: config.PUBLIC_WEB_URL, allowedEmailDomain: config.ALLOWED_EMAIL_DOMAIN }));

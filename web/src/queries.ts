@@ -1,6 +1,8 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
   AttendeesDTO,
+  CheckInInput,
+  CheckInStatusDTO,
   CampusBasemap,
   EventDetailDTO,
   EventInput,
@@ -226,5 +228,44 @@ export function useAddTip() {
   return useMutation({
     mutationFn: (input: TipInput) => api<ReviewItemDTO>('/api/review/tips', { method: 'POST', body: input }),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['review'] })
+  });
+}
+
+/** The organizer's check-in screen. Polls so the QR code and the counts stay current. */
+export function useCheckInStatus(id: string | undefined) {
+  const { me, status } = useAuth();
+  return useQuery({
+    queryKey: ['organizer', 'checkin', id, me?.id ?? null],
+    queryFn: ({ signal }) => api<CheckInStatusDTO>(`/api/organizer/events/${id}/checkin`, { signal }),
+    enabled: status === 'signed-in' && !!id,
+    refetchInterval: q => (q.state.data?.enabled ? (q.state.data.refreshInSeconds || 15) * 1000 : false),
+    refetchIntervalInBackground: false,
+    retry: (count, err) => (err as { status?: number }).status !== 404 && count < 2
+  });
+}
+
+export function useCheckInSettings(id: string) {
+  const qc = useQueryClient();
+  const { me } = useAuth();
+  return useMutation({
+    mutationFn: (body: { enabled?: boolean; openNow?: true; newCode?: true }) =>
+      api<CheckInStatusDTO>(`/api/organizer/events/${id}/checkin`, { method: 'PUT', body }),
+    onSuccess: data => {
+      qc.setQueryData(['organizer', 'checkin', id, me?.id ?? null], data);
+      for (const key of ['organizer', 'event']) void qc.invalidateQueries({ queryKey: [key] });
+    }
+  });
+}
+
+/** A student checking in with the door code or the QR token. */
+export function useCheckIn(id: string) {
+  const qc = useQueryClient();
+  const { me } = useAuth();
+  return useMutation({
+    mutationFn: (input: CheckInInput) => api<EventDetailDTO>(`/api/events/${id}/checkin`, { method: 'POST', body: input }),
+    onSuccess: detail => {
+      qc.setQueryData(['event', id, me?.id ?? null], detail);
+      for (const key of ['events', 'planner', 'attendees']) void qc.invalidateQueries({ queryKey: [key] });
+    }
   });
 }

@@ -4,6 +4,7 @@ import { DEMO_PERSONAS, REMINDER_MINUTES, type FoundVia, type Reminder } from '@
 import { addDays, campusDay, campusTime, weekday } from '../lib/time.js';
 import { ALL_MODELS, Event, Organization, Place, Rsvp, Source, User } from '../models/index.js';
 import { FAKE_EMAIL_DOMAIN, ORGS, REVIEW_QUEUE, TEMPLATES, loadCampusPlaces, type EventTemplate } from './data.js';
+import { newCode, newSecret } from '../services/checkin.js';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -254,6 +255,17 @@ export async function seedDatabase(opts: SeedOptions = {}): Promise<SeedResult> 
     });
   }
 
+  // Door check-in is opt-in per event. Most past events used it; some upcoming ones have it on,
+  // including Campus Radio's published shows so Tim can demo the check-in screen.
+  for (const e of events) {
+    if (e.status !== 'published') continue;
+    const past = (e.endsAt as Date) < now;
+    const radio = String((e.host as { name?: string }).name) === 'Campus Radio';
+    if (radio || f.datatype.boolean(past ? 0.8 : 0.35)) {
+      e.checkIn = { enabled: true, code: newCode(), secret: newSecret() };
+    }
+  }
+
   const eventDocs = [];
   for (const raw of events) {
     const doc = new Event(raw);
@@ -299,7 +311,7 @@ export async function seedDatabase(opts: SeedOptions = {}): Promise<SeedResult> 
       if (createdAt > now) continue;
       const reminder = reminderPick();
       const cancelled = f.datatype.boolean(0.05);
-      const checkedIn = !cancelled && endsAt < now && f.datatype.boolean(0.72);
+      const checkedIn = !cancelled && endsAt < now && !!(e.checkIn as { enabled?: boolean } | undefined)?.enabled && f.datatype.boolean(0.72);
       rsvps.push({
         user: u._id,
         event: e._id,
@@ -331,7 +343,7 @@ export async function seedDatabase(opts: SeedOptions = {}): Promise<SeedResult> 
   deniseRsvp('pancakes', { anonymous: true });
   deniseRsvp('battle', { reminder: '1h' });
   const pastForDenise = f.helpers.arrayElements(
-    events.filter(e => e.status === 'published' && (e.endsAt as Date) < now),
+    events.filter(e => e.status === 'published' && (e.endsAt as Date) < now && (e.checkIn as { enabled?: boolean } | undefined)?.enabled),
     6
   );
   for (const e of pastForDenise) {

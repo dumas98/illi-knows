@@ -11,6 +11,7 @@ import type {
   SourceKind,
   ViewerRsvpDTO
 } from '@illi-knows/shared';
+import { checkInWindow } from '../services/checkin.js';
 
 interface LeanPlaceRef {
   _id: Types.ObjectId;
@@ -33,6 +34,7 @@ export interface LeanEvent {
   status: string;
   publishedAt?: Date | null;
   stats?: { goingCount?: number | null } | null;
+  checkIn?: { enabled?: boolean | null; openedAt?: Date | null } | null;
 }
 
 export interface LeanRsvp {
@@ -41,6 +43,7 @@ export interface LeanRsvp {
   anonymous?: boolean | null;
   inCalendar?: boolean | null;
   reminder?: string | null;
+  checkedInAt?: Date | null;
 }
 
 export interface LeanPlace {
@@ -62,7 +65,8 @@ export function toViewer(r: LeanRsvp | undefined | null): ViewerRsvpDTO | null {
     going: r.going ?? false,
     anonymous: r.anonymous ?? false,
     inCalendar: r.inCalendar ?? false,
-    reminder: (r.reminder ?? 'none') as Reminder
+    reminder: (r.reminder ?? 'none') as Reminder,
+    checkedIn: !!r.checkedInAt
   };
 }
 
@@ -95,7 +99,11 @@ export function toEventDetail(e: LeanEvent, viewer: ViewerRsvpDTO | null = null)
     ...toEventSummary(e, viewer),
     description: e.description ?? '',
     status: e.status as EventStatus,
-    publishedAt: e.publishedAt ? e.publishedAt.toISOString() : null
+    publishedAt: e.publishedAt ? e.publishedAt.toISOString() : null,
+    checkIn: (() => {
+      const w = checkInWindow(e);
+      return { enabled: !!e.checkIn?.enabled, opensAt: w.opensAt.toISOString(), closesAt: w.closesAt.toISOString() };
+    })()
   };
 }
 

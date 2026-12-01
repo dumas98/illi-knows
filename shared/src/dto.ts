@@ -29,6 +29,8 @@ export interface ViewerRsvpDTO {
   anonymous: boolean;
   inCalendar: boolean;
   reminder: Reminder;
+  /** Checked in at the door. */
+  checkedIn: boolean;
 }
 
 export interface EventSummaryDTO {
@@ -51,6 +53,8 @@ export interface EventDetailDTO extends EventSummaryDTO {
   description: string;
   status: EventStatus;
   publishedAt: string | null;
+  /** Door check-in, when the organizer turned it on. */
+  checkIn: { enabled: boolean; opensAt: string; closesAt: string };
 }
 
 export interface AttendeeDTO {
@@ -128,6 +132,8 @@ export interface EventInput {
   priceNote: string;
   /** true sends the event for review; false saves a draft. */
   submit: boolean;
+  /** Check people in at the door. Off unless the organizer turns it on. */
+  checkIn?: boolean;
 }
 
 export interface OrganizerEventDTO extends EventSummaryDTO {
@@ -142,6 +148,7 @@ export interface OrganizerEventDTO extends EventSummaryDTO {
   updatedAt: string;
   /** Editing is allowed (not ended, rejected, or cancelled). */
   editable: boolean;
+  checkInEnabled: boolean;
 }
 
 export interface InsightsDTO {
@@ -208,7 +215,7 @@ export interface SourceSummaryDTO {
 }
 
 /** What an admin enters for a word-of-mouth tip (a flyer, a group chat message). */
-export type TipInput = Omit<EventInput, 'organizationId' | 'submit'> & { hostName: string };
+export type TipInput = Omit<EventInput, 'organizationId' | 'submit' | 'checkIn'> & { hostName: string };
 
 /** One listing from the ingestion pipeline. See docs/ingestion-contract.md. */
 export interface IngestListing {
@@ -249,4 +256,32 @@ export interface ConfigDTO {
   allowedEmailDomain: string;
   /** Filled only when demoMode is on. */
   demoPersonas: { key: DemoPersonaKey; label: string; home: string }[];
+}
+
+/** What the organizer's check-in screen shows. Refreshed every few seconds while it's open. */
+export interface CheckInStatusDTO {
+  eventId: string;
+  title: string;
+  enabled: boolean;
+  /** Only published events can be checked into. */
+  published: boolean;
+  opensAt: string;
+  closesAt: string;
+  /** Right now is inside the check-in window. */
+  open: boolean;
+  /** The short code to read out or put on a sign. Null while check-in is off. */
+  code: string | null;
+  /** What the QR code points to. It changes every minute, so a photo of it stops working. */
+  qrUrl: string | null;
+  refreshInSeconds: number;
+  checkedIn: number;
+  /** People who checked in without an RSVP. */
+  walkIns: number;
+  going: number;
+}
+
+/** A student checking in: the code from the door, or the token from the QR code. */
+export interface CheckInInput {
+  code?: string;
+  token?: string;
 }

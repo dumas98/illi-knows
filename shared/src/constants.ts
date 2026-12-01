@@ -70,3 +70,9 @@ export const DEMO_PERSONAS = [
 ] as const;
 export type DemoPersonaKey = (typeof DEMO_PERSONAS)[number]['key'];
 export const DEMO_HEADER = 'x-demo-persona';
+
+/** Door check-in, which organizers turn on per event. */
+export const CHECKIN_OPENS_BEFORE_MINUTES = 30;
+export const CHECKIN_CLOSES_AFTER_MINUTES = 30;
+/** The QR code on the organizer's screen changes this often. */
+export const CHECKIN_QR_SECONDS = 60;
