@@ -108,7 +108,7 @@ export function Home() {
         <LoadState query={upcoming} empty={week.length === 0} emptyText="Nothing is listed for the next seven days yet. Check back soon.">
           <EventMapList events={preview} places={places.data ?? []} />
           {week.length > preview.length && (
-            <p className="row center">
+            <p className="row center loadmore">
               <Link className="btn" to="/discover">
                 Browse all {all.length} upcoming events
               </Link>

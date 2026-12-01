@@ -114,7 +114,7 @@ export function Discover() {
           <>
             <DayList events={items} />
             {list.hasNextPage && (
-              <div className="row center">
+              <div className="row center loadmore">
                 <button className="btn" type="button" disabled={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()}>
                   {list.isFetchingNextPage ? 'Loading…' : 'Show more events'}
                 </button>

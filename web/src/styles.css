@@ -314,6 +314,8 @@ details td.num { text-align: right; font-variant-numeric: tabular-nums; }
 .seg button[aria-pressed='true'] { background: var(--orange); color: var(--blue); }
 .seg button:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 .row.center { justify-content: center; }
+/* "Show more" and "Browse all" sit apart from the list above them. */
+.loadmore { margin-top: 28px; }
 .dlist { display: flex; flex-direction: column; gap: 8px; }
 .dgroup { display: flex; flex-direction: column; gap: 10px; }
 .dhead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding-top: 14px; font-size: 20px; }
