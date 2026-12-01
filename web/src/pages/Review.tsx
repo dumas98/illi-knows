@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { REVIEW_TAB_LABELS, REVIEW_TABS, type EventSummaryDTO, type ReviewAction, type ReviewItemDTO, type ReviewTab, type SourceSummaryDTO } from '@illi-knows/shared';
+import { categoryLabel, REVIEW_TAB_LABELS, REVIEW_TABS, type EventSummaryDTO, type ReviewAction, type ReviewItemDTO, type ReviewTab, type SourceSummaryDTO } from '@illi-knows/shared';
 import { useAuth } from '../auth/context';
 import { EventMapList } from '../components/EventMapList';
 import { LoadState } from '../components/LoadState';
@@ -155,7 +155,8 @@ function QueueRow({ item }: { item: ReviewItemDTO }) {
           <Link className="otitle" to={`/events/${item.id}`}>
             {item.title}
           </Link>
-          <span className="catchip">{item.category}</span>
+          <span className="catchip">{categoryLabel(item.category)}</span>
+          {item.freeFood && <span className="foodtag">Free food</span>}
         </div>
         <span className="small muted">
           {fmtDay(item.startsAt)}, {fmtTime(item.startsAt)} · {item.locationText || 'No location'} · {item.from}

@@ -41,6 +41,7 @@ const Listing = z
       .object({ isFree: z.boolean(), amountCents: z.number().int().min(0).max(1_000_000).optional(), note: z.string().trim().max(80).optional() })
       .strict()
       .optional(),
+    freeFood: z.boolean().optional(),
     url: z.url().max(500).optional(),
     dateFromImage: z.boolean().optional(),
     maybeNotEvent: z.boolean().optional()
@@ -105,6 +106,7 @@ export function ingestRouter({ apiKey }: { apiKey?: string }): Router {
           : { text: l.location || undefined },
         host: org ? { organization: org._id, name: org.name } : { name: l.hostName || env.source.name },
         price: l.price ?? { isFree: true },
+        freeFood: l.freeFood ?? false,
         source: { kind: env.source.kind, feed: source._id, handle: handle ? `@${handle}` : undefined, url: l.url, externalId: l.externalId },
         status: 'in_review' as const,
         'review.flags': flags

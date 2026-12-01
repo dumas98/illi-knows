@@ -158,7 +158,7 @@ describe('Ingestion', () => {
     const res = await ingest({
       source: { kind: 'instagram', name: 'Acoustic Club', handle: '@AcousticClub' },
       listings: [
-        listing({ dateFromImage: true }),
+        listing({ dateFromImage: true, freeFood: true }),
         listing({ externalId: 'post-2', title: 'Coffee and chords', startsAt: soon(7, 10), location: 'Some apartment' }),
         listing({ externalId: 'post-3', startsAt: '2026-12-04T19:00:00' }),
         { externalId: 'post-4', title: 'No category', startsAt: soon(8) }
@@ -175,6 +175,7 @@ describe('Ingestion', () => {
     const e = await Event.findById(body.results[0]!.eventId).populate('location.place', 'key').lean();
     expect(e).toMatchObject({ status: 'in_review', host: { name: 'Acoustic Club' }, location: { place: { key: 'illini-union' }, detail: 'courtyard', text: 'Union courtyard' }, source: { kind: 'instagram', handle: '@acousticclub', externalId: 'post-1' } });
     expect(e!.host!.organization).toBeTruthy();
+    expect(e!.freeFood).toBe(true);
     const source = await Source.findOne({ kind: 'instagram', handle: 'acousticclub' }).lean();
     expect(source!.lastRun).toMatchObject({ newListings: 2 });
     expect(await isPublic(String(e!._id))).toBe(false);

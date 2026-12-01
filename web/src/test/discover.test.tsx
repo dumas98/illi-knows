@@ -23,6 +23,7 @@ function event(id: string, title: string, startsAt: string, hours = 2, extra: Pa
     locationDetail: null,
     host: { name: 'Campus Radio', organizationId: null },
     price: { isFree: true, amountCents: null, note: null },
+    freeFood: false,
     source: { kind: 'organizer', handle: null },
     goingCount: 12,
     viewer: null,
@@ -102,15 +103,19 @@ describe('Discover page', () => {
   const soon = new Date(Date.now() + 26 * 3_600_000).toISOString();
 
   it('groups the list by day and sends the When and filter choices to the API', async () => {
-    const fetchMock = stubApi([event('e1', 'Open mic night', soon)], 'next');
-    renderDiscover('/discover?category=Music&free=1');
+    const fetchMock = stubApi([event('e1', 'Open mic night', soon, 2, { freeFood: true })], 'next');
+    renderDiscover('/discover?category=Music&free=1&food=1');
     await waitFor(() => expect(screen.getByText('Open mic night')).toBeTruthy());
+    expect(screen.getAllByText('Free food', { selector: '.foodtag' }).length).toBeGreaterThan(0);
+    expect(screen.getByRole('button', { name: 'Arts & Performance' }).getAttribute('aria-pressed')).toBe('false');
+    expect(screen.getByRole('button', { name: 'Music' }).getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByRole('heading', { level: 2, name: /Tomorrow/ })).toBeTruthy();
     expect(screen.getByText('First 1 events')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Show more events' })).toBeTruthy();
     let last = eventCalls(fetchMock).at(-1)!;
     expect(last.searchParams.get('category')).toBe('Music');
     expect(last.searchParams.get('free')).toBe('true');
+    expect(last.searchParams.get('freeFood')).toBe('true');
     expect(last.searchParams.get('from')).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Today' }));
@@ -129,7 +134,7 @@ describe('Discover page', () => {
 
   it('shows a clear-filters prompt when nothing matches', async () => {
     stubApi([]);
-    renderDiscover('/discover?category=Food');
+    renderDiscover('/discover?category=Faith&food=1');
     await waitFor(() => expect(screen.getByText('No events match those filters')).toBeTruthy());
     expect(screen.getAllByRole('button', { name: 'Clear filters' })).toHaveLength(2);
   });

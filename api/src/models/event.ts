@@ -51,6 +51,7 @@ const EventSchema = new Schema(
       amountCents: { type: Number, min: 0 },
       note: { type: String, trim: true, maxlength: 80 }
     },
+    freeFood: { type: Boolean, default: false },
     source: {
       kind: { type: String, enum: SOURCE_KINDS, default: 'organizer' },
       feed: { type: Schema.Types.ObjectId, ref: 'Source' },

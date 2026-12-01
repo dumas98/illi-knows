@@ -1,5 +1,5 @@
 import { Link, useNavigate } from 'react-router-dom';
-import { CATEGORIES } from '@illi-knows/shared';
+import { CATEGORIES, CATEGORY_LABELS } from '@illi-knows/shared';
 import { useAuth } from '../auth/context';
 import { SignInForm } from '../auth/SignInForm';
 import { EventMapList } from '../components/EventMapList';
@@ -113,7 +113,7 @@ export function Home() {
               <button key={c} type="button" className={`cattile ${catClass(c)}`} onClick={() => navigate(`/discover?category=${c}`)}>
                 <span className="art" aria-hidden="true" />
                 <span>
-                  <strong>{c}</strong>
+                  <strong>{CATEGORY_LABELS[c]}</strong>
                   <br />
                   <span>
                     {n} upcoming {n === 1 ? 'event' : 'events'}

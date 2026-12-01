@@ -35,6 +35,7 @@ function event(extra: Partial<EventDetailDTO> = {}): EventDetailDTO {
     locationDetail: null,
     host: { name: 'Campus Radio', organizationId: 'org1' },
     price: { isFree: true, amountCents: null, note: null },
+    freeFood: false,
     source: { kind: 'organizer', handle: null },
     goingCount: 40,
     viewer: { going: true, anonymous: false, inCalendar: false, reminder: 'none', checkedIn: false },

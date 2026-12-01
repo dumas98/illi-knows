@@ -16,6 +16,7 @@
     "campus:import": "tsx src/scripts/import-campus.ts",
     "e2e:api": "tsx test/e2e-server.ts",
     "backfill:checkin": "tsx src/scripts/backfill-checkin.ts",
+    "migrate:categories": "tsx src/scripts/migrate-categories.ts",
     "test-reminder": "tsx src/scripts/test-reminder.ts"
   },
   "dependencies": {

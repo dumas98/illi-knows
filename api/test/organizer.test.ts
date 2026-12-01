@@ -61,6 +61,9 @@ describe('Posting events', () => {
     expect(e.host.name).toBe('Tess Ng');
     expect(e.startsAt).toBe(campusTime(addDays(campusDay(), 5), 19, 0).toISOString());
     expect(Date.parse(e.endsAt) - Date.parse(e.startsAt)).toBe(150 * 60_000);
+    expect(e.freeFood).toBe(false);
+    const fed = (await post(input({ title: 'Pizza and records', category: 'Social', freeFood: true }))).body as OrganizerEventDTO;
+    expect(fed).toMatchObject({ category: 'Social', freeFood: true });
 
     const me = (await request(app).get('/api/me').set(auth('organizer'))).body as MeDTO;
     expect(me.roles).toContain('organizer');

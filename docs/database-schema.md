@@ -95,7 +95,7 @@ These back the three status cards at the top of the admin review queue.
 |---|---|---|
 | `title` | String, required, max 120 | |
 | `description` | String, max 5000 | |
-| `category` | `Music` \| `Food` \| `Sports` \| `Career` \| `Arts` | |
+| `category` | `Music` \| `Arts` \| `Sports` \| `Career` \| `Talks` \| `Workshops` \| `Social` \| `Culture` \| `Faith` \| `Service` | Display names ("Arts & Performance") are in `CATEGORY_LABELS` |
 | `startsAt`, `endsAt` | Date, required | `endsAt` must be after `startsAt`. "Past" comes from `endsAt` and isn't stored |
 | `location.place` | ObjectId → Place | Empty means the event isn't on the map |
 | `location.detail` | String | "courtyard stage", "room 204" |
@@ -104,6 +104,7 @@ These back the three status cards at the top of the admin review queue.
 | `host.name` | String, required | Copy of the host's name, so lists don't need a lookup |
 | `createdBy` | ObjectId → User | The organizer, or the admin who entered a word-of-mouth tip |
 | `price.isFree`, `price.amountCents`, `price.note` | | `$8` is stored as `800`. Note example: "Pay at the door" |
+| `freeFood` | Boolean, default `false` | Food is served at no cost. A tag that works with any category; Discover filters on it |
 | `source.kind` | `organizer` \| `event_board` \| `instagram` \| `word_of_mouth` | Drives the "Found on" filter |
 | `source.feed` | ObjectId → Source | |
 | `source.handle`, `source.url`, `source.externalId` | String | `externalId` is unique per kind, so a re-sync can't create duplicates |

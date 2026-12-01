@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import type { EventSummaryDTO, PlaceDTO } from '@illi-knows/shared';
+import { categoryLabel, type EventSummaryDTO, type PlaceDTO } from '@illi-knows/shared';
 import { catClass, fmtDay, fmtPrice, fmtTime } from '../lib/format';
 import { CampusMap } from './CampusMap';
 
@@ -32,7 +32,8 @@ function EventRow({ event, n, on, onHover, foot }: { event: EventSummaryDTO; n: 
               <span>
                 {event.goingCount} going · {fmtPrice(event.price)}
               </span>
-              <span className="catchip">{event.category}</span>
+              {event.freeFood && <span className="foodtag">Free food</span>}
+              <span className="catchip">{categoryLabel(event.category)}</span>
               {event.viewer?.going && <span className="going">{event.viewer.anonymous ? 'Going anonymously' : 'Going'}</span>}
             </>
           )}

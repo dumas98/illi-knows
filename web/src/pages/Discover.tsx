@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { CATEGORIES, SOURCE_KINDS, SOURCE_LABELS, type Category, type EventsQuery, type SourceKind } from '@illi-knows/shared';
+import { CATEGORIES, CATEGORY_LABELS, SOURCE_KINDS, SOURCE_LABELS, type Category, type EventsQuery, type SourceKind } from '@illi-knows/shared';
 import { DayList } from '../components/DayList';
 import { EventMapList } from '../components/EventMapList';
 import { LoadState } from '../components/LoadState';
@@ -32,6 +32,7 @@ export function Discover() {
   const category = pick<Category | ''>(['', ...CATEGORIES], params.get('category'), '') || undefined;
   const source = pick<SourceKind | ''>(['', ...SOURCE_KINDS], params.get('source'), '') || undefined;
   const free = params.get('free') === '1';
+  const food = params.get('food') === '1';
   const weekParam = params.get('week');
   const week = weekStartKey(weekParam && /^\d{4}-\d{2}-\d{2}$/.test(weekParam) ? weekParam : today);
   const thisWeek = weekStartKey(today);
@@ -72,7 +73,7 @@ export function Discover() {
     return () => window.clearTimeout(t);
   }, [draft, q, setParams]);
 
-  const base: EventsQuery = { q: q || undefined, category, source, free: free || undefined };
+  const base: EventsQuery = { q: q || undefined, category, source, free: free || undefined, freeFood: food || undefined };
   const range = whenRange(when, today);
   const ranged: EventsQuery = range ? { ...base, from: iso(range.from), to: iso(range.to) } : base;
 
@@ -81,10 +82,10 @@ export function Discover() {
   const map = useAllEvents(ranged, view === 'map');
   const weekEvents = useAllEvents({ ...base, from: iso(week), to: iso(addDaysKey(week, 7)), includePast: true }, view === 'week');
 
-  const filtered = !!(q || category || source || free || when);
+  const filtered = !!(q || category || source || free || food || when);
   const clear = () => {
     setDraft('');
-    set({ q: undefined, category: undefined, source: undefined, free: undefined, when: undefined });
+    set({ q: undefined, category: undefined, source: undefined, free: undefined, food: undefined, when: undefined });
   };
 
   const noMatch = (
@@ -173,6 +174,9 @@ export function Discover() {
         <label className="check">
           <input type="checkbox" checked={free} onChange={e => set({ free: e.target.checked ? '1' : undefined })} /> Free only
         </label>
+        <label className="check">
+          <input type="checkbox" checked={food} onChange={e => set({ food: e.target.checked ? '1' : undefined })} /> Free food
+        </label>
         {filtered && (
           <button className="btn btn-sm" type="button" onClick={clear}>
             Clear filters
@@ -186,7 +190,7 @@ export function Discover() {
         </button>
         {CATEGORIES.map(c => (
           <button key={c} type="button" className="chip" aria-pressed={category === c} onClick={() => set({ category: c })}>
-            {c}
+            {CATEGORY_LABELS[c]}
           </button>
         ))}
       </div>

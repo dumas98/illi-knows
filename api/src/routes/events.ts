@@ -18,6 +18,7 @@ const ListQuery = z.object({
   category: z.enum(CATEGORIES).optional(),
   source: z.enum(SOURCE_KINDS).optional(),
   free: z.stringbool().optional(),
+  freeFood: z.stringbool().optional(),
   q: z.string().trim().min(1).max(100).optional(),
   place: z.string().trim().toLowerCase().max(40).optional(),
   includePast: z.stringbool().optional(),
@@ -104,6 +105,7 @@ export function eventsRouter({ webUrl }: { webUrl: string }): Router {
     if (q.category) filter.category = q.category;
     if (q.source) filter['source.kind'] = q.source;
     if (q.free) filter['price.isFree'] = true;
+    if (q.freeFood) filter.freeFood = true;
     if (q.q) filter.$text = { $search: q.q };
     if (q.place) {
       const place = await Place.findOne({ key: q.place }).select('_id').lean();

@@ -30,6 +30,7 @@ export interface LeanEvent {
   host: { name: string; organization?: Types.ObjectId | null };
   createdBy?: Types.ObjectId | null;
   price?: { isFree?: boolean | null; amountCents?: number | null; note?: string | null } | null;
+  freeFood?: boolean | null;
   source?: { kind?: string | null; handle?: string | null } | null;
   status: string;
   publishedAt?: Date | null;
@@ -88,6 +89,7 @@ export function toEventSummary(e: LeanEvent, viewer: ViewerRsvpDTO | null = null
       amountCents: e.price?.amountCents ?? null,
       note: e.price?.note ?? null
     },
+    freeFood: !!e.freeFood,
     source: { kind: (e.source?.kind ?? 'organizer') as SourceKind, handle: e.source?.handle ?? null },
     goingCount: e.stats?.goingCount ?? 0,
     viewer

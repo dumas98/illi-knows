@@ -1,6 +1,6 @@
 import { useId, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { CATEGORIES, type Category, type PlaceKind, type EventInput, type OrganizerEventDTO, type PlaceDTO, type TipInput } from '@illi-knows/shared';
+import { CATEGORIES, CATEGORY_HINTS, CATEGORY_LABELS, type Category, type PlaceKind, type EventInput, type OrganizerEventDTO, type PlaceDTO, type TipInput } from '@illi-knows/shared';
 import { useAuth } from '../auth/context';
 import { ApiError } from '../lib/api';
 import { addDaysKey, campusMinutes, dayKey } from '../lib/format';
@@ -25,6 +25,7 @@ interface FormState {
   hostName: string;
   checkIn: boolean;
   isFree: boolean;
+  freeFood: boolean;
   price: string;
   priceNote: string;
 }
@@ -66,6 +67,7 @@ function initialState(e: OrganizerEventDTO | undefined, defaultOrg: string, toda
       hostName: '',
       checkIn: false,
       isFree: true,
+      freeFood: false,
       price: '',
       priceNote: ''
     };
@@ -85,6 +87,7 @@ function initialState(e: OrganizerEventDTO | undefined, defaultOrg: string, toda
     hostName: e.host.name,
     checkIn: e.checkInEnabled,
     isFree: e.price.isFree,
+    freeFood: e.freeFood,
     price: e.price.amountCents ? String(e.price.amountCents / 100) : '',
     priceNote: e.price.note ?? ''
   };
@@ -170,6 +173,7 @@ function FormBody({ event, today, mode = 'event' }: { event?: OrganizerEventDTO;
       isFree: f.isFree,
       priceDollars: f.isFree ? null : Number(f.price),
       priceNote: f.isFree ? '' : f.priceNote,
+      freeFood: f.freeFood,
       submit: sendForReview,
       checkIn: f.checkIn
     };
@@ -260,8 +264,8 @@ function FormBody({ event, today, mode = 'event' }: { event?: OrganizerEventDTO;
             />
           </Field>
         )}
-        <Field id={id('category')} label="Category" error={errors.category}>
-          <Select id={id('category')} value={f.category} options={CATEGORIES.map(c => ({ value: c, label: c }))} onChange={v => set('category', v as Category)} />
+        <Field id={id('category')} label="Category" error={errors.category} hint={CATEGORY_HINTS[f.category]}>
+          <Select id={id('category')} value={f.category} options={CATEGORIES.map(c => ({ value: c, label: CATEGORY_LABELS[c] }))} onChange={v => set('category', v as Category)} />
         </Field>
       </div>
 
@@ -341,6 +345,13 @@ function FormBody({ event, today, mode = 'event' }: { event?: OrganizerEventDTO;
 
       <label className="check">
         <input type="checkbox" checked={f.isFree} onChange={e => set('isFree', e.target.checked)} /> Free to attend
+      </label>
+      <label className="check check-hint">
+        <input type="checkbox" checked={f.freeFood} onChange={e => set('freeFood', e.target.checked)} />
+        <span>
+          Free food
+          <span className="small muted">Food is served at no cost. Students can filter for this on Discover.</span>
+        </span>
       </label>
       {!f.isFree && (
         <div className="two">

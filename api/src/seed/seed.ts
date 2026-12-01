@@ -44,7 +44,7 @@ const CAMPUS_RADIO: (Omit<EventTemplate, 'key' | 'org' | 'source' | 'popularity'
 })[] = [
   { title: 'Battle of the bands', category: 'Music', place: 'illini-union', detail: 'Ballroom', hour: 19, minute: 30, minutes: 180, priceCents: 800, offset: 10, status: 'published', popularity: [120, 150], description: 'Six student bands, twenty minutes each, and the crowd picks the winner. Doors open at 7:00 pm.' },
   { title: 'Vinyl swap meet', category: 'Music', place: 'illini-union', detail: 'Lobby', hour: 12, minutes: 180, offset: 10, status: 'in_review', description: 'Bring records to trade or sell. Tables are free; first come, first served.' },
-  { title: 'Songwriting workshop', category: 'Music', place: 'smith-memorial-hall', detail: 'Room 12', hour: 17, minutes: 90, offset: 15, status: 'draft', description: 'Write a verse and chorus in ninety minutes with two student songwriters.' },
+  { title: 'Songwriting workshop', category: 'Workshops', place: 'smith-memorial-hall', detail: 'Room 12', hour: 17, minutes: 90, offset: 15, status: 'draft', description: 'Write a verse and chorus in ninety minutes with two student songwriters.' },
   { title: 'Karaoke night', category: 'Music', place: null, hour: 20, minutes: 150, offset: 17, status: 'changes_requested', note: 'Add a location', description: 'Campus Radio hosts its end-of-semester karaoke night.' },
   { title: 'Fall showcase', category: 'Music', place: 'krannert-center-for-the-performing-arts', hour: 19, minutes: 150, offset: -25, status: 'published', popularity: [120, 140], description: 'Every Campus Radio show performs one live segment.' },
   { title: 'Trivia night', category: 'Music', place: 'funk-library', hour: 20, minutes: 120, offset: -40, status: 'published', popularity: [60, 80], description: 'Music trivia in five rounds. Teams of up to four.' },
@@ -158,6 +158,7 @@ export async function seedDatabase(opts: SeedOptions = {}): Promise<SeedResult> 
       location: { place: place?._id, detail: t.detail, text: locationText(place?.name ?? (t.place ? titleFromKey(t.place) : undefined), t.detail) },
       host: { organization: org?._id, name: org?.name ?? 'Unknown host' },
       price: t.priceCents ? { isFree: false, amountCents: t.priceCents, note: 'Pay at the door' } : { isFree: true },
+      freeFood: !!t.freeFood,
       source: { kind: t.source, feed: feedFor(t.source, handle), handle },
       status: 'published',
       publishedAt,
@@ -244,6 +245,7 @@ export async function seedDatabase(opts: SeedOptions = {}): Promise<SeedResult> 
       location: { place: place?._id, text: q.locationText },
       host: { organization: org?._id, name: q.hostName },
       price: { isFree: true },
+      freeFood: !!q.freeFood,
       source: { kind: q.source, feed: feedFor(q.source, handle), handle, externalId: `seed-${q.source}-${q.title.toLowerCase().replace(/\W+/g, '-')}` },
       status: 'in_review',
       review: {

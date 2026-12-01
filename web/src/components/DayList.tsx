@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import type { EventSummaryDTO } from '@illi-knows/shared';
+import { categoryLabel, type EventSummaryDTO } from '@illi-knows/shared';
 import { catClass, dayKey, fmtDayNum, fmtLongDay, fmtMonth, fmtPrice, fmtTime, relativeDay } from '../lib/format';
 
 function EventCard({ event }: { event: EventSummaryDTO }) {
@@ -7,7 +7,7 @@ function EventCard({ event }: { event: EventSummaryDTO }) {
   return (
     <Link className={`hcard ${catClass(event.category)}`} to={`/events/${event.id}`}>
       <div className="art" aria-hidden="true">
-        <span className="catchip">{event.category}</span>
+        <span className="catchip">{categoryLabel(event.category)}</span>
         <span className="badge">
           <b>{fmtMonth(event.startsAt)}</b>
           <i>{fmtDayNum(event.startsAt)}</i>
@@ -26,7 +26,8 @@ function EventCard({ event }: { event: EventSummaryDTO }) {
           <span>{event.goingCount} going</span>
           <span aria-hidden="true">·</span>
           <span>{fmtPrice(event.price)}</span>
-          <span className="catchip only-sm">{event.category}</span>
+          {event.freeFood && <span className="foodtag">Free food</span>}
+          <span className="catchip only-sm">{categoryLabel(event.category)}</span>
           {event.viewer?.going && <span className="going">{event.viewer.anonymous ? 'Going anonymously' : 'Going'}</span>}
         </span>
       </div>

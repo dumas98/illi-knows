@@ -25,6 +25,7 @@ export const EventBody = z
     isFree: z.boolean().default(true),
     priceDollars: z.number().min(0).max(10_000).nullable().default(null),
     priceNote: z.string().trim().max(80).default(''),
+    freeFood: z.boolean().default(false),
     submit: z.boolean().default(false),
     checkIn: z.boolean().optional()
   })
@@ -84,6 +85,7 @@ export async function toFields(user: UserDoc, body: FormBody, now: Date, opts: {
     price: body.isFree
       ? { isFree: true }
       : { isFree: false, amountCents: Math.round((body.priceDollars ?? 0) * 100), note: body.priceNote || undefined },
+    freeFood: body.freeFood,
     flags: !place && !text ? [{ code: 'location_missing' as const, message: 'The event has no location.' }] : []
   };
 }

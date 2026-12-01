@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { EVENT_STATUS_LABELS, REMINDER_LABELS, REMINDERS, SOURCE_LABELS, type EventDetailDTO, type Reminder } from '@illi-knows/shared';
+import { categoryLabel, EVENT_STATUS_LABELS, REMINDER_LABELS, REMINDERS, SOURCE_LABELS, type EventDetailDTO, type Reminder } from '@illi-knows/shared';
 import { useAuth } from '../auth/context';
 import { CampusMap } from '../components/CampusMap';
 import { API_URL, ApiError } from '../lib/api';
@@ -277,7 +277,7 @@ export function EventPage() {
       <div className="ev-layout">
         <div className="stack" style={{ gap: 32 }}>
           <div className={`art wide ${catClass(e.category)}`}>
-            <span className="catchip">{e.category}</span>
+            <span className="catchip">{categoryLabel(e.category)}</span>
             <span className="badge" aria-hidden="true">
               <b>{fmtMonth(e.startsAt)}</b>
               <i>{fmtDayNum(e.startsAt)}</i>
@@ -314,14 +314,17 @@ export function EventPage() {
             {ICONS.pin}
             <span>
               {e.locationText || 'Location to be announced'}
-              <span>{e.category}</span>
+              <span>{categoryLabel(e.category)}</span>
             </span>
           </div>
           <div className="fact">
             {ICONS.tag}
             <span>
               {fmtPrice(e.price)}
-              <span>{e.price.isFree ? 'No ticket needed' : e.price.note ?? 'Pay at the door'}</span>
+              <span>
+                {e.price.isFree ? 'No ticket needed' : e.price.note ?? 'Pay at the door'}
+                {e.freeFood && ' · Free food'}
+              </span>
             </span>
           </div>
           <hr className="divider" />

@@ -66,12 +66,13 @@ Each source is created the first time it sends, then reused. Its last run (time 
 | `externalId` | yes | Stable id from the source: the post shortcode, the calendar event's UID. Up to 200 characters |
 | `title` | yes | Up to 120 characters |
 | `description` | no | Up to 5,000 characters |
-| `category` | yes | `Music`, `Food`, `Sports`, `Career`, or `Arts` |
+| `category` | yes | `Music`, `Arts`, `Sports`, `Career`, `Talks`, `Workshops`, `Social`, `Culture`, `Faith`, or `Service`. What each covers is in `CATEGORY_HINTS` in [`shared/src/constants.ts`](../shared/src/constants.ts) |
 | `startsAt` | yes | ISO 8601 **with an offset** (`-06:00` in winter, `-05:00` in summer, or `Z`). A time without an offset is rejected, because campus time changes with daylight saving |
 | `endsAt` | no | Same format. Defaults to two hours after the start |
 | `location` | no | As written in the source. Matched to a campus building when possible |
 | `hostName` | no | Defaults to the source's name. Ignored when an Instagram handle matches a known club |
 | `price` | no | `{ "isFree": false, "amountCents": 800, "note": "Pay at the door" }`. Defaults to free |
+| `freeFood` | no | `true` when food is served at no cost. Shown as a "Free food" tag and filter. Defaults to `false` |
 | `url` | no | Link back to the post or calendar entry |
 | `dateFromImage` | no | `true` when the date was read from an image. Flags it for a second look |
 | `maybeNotEvent` | no | `true` when the extractor isn't sure it's an event (a sublease post, a giveaway). Flags it |

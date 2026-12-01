@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { REMINDER_LABELS, type EventSummaryDTO, type PlannerDTO } from '@illi-knows/shared';
+import { categoryLabel, REMINDER_LABELS, type EventSummaryDTO, type PlannerDTO } from '@illi-knows/shared';
 import { useAuth } from '../auth/context';
 import { Bars } from '../components/Bars';
 import { CampusMap } from '../components/CampusMap';
@@ -39,7 +39,7 @@ function Entry({ event }: { event: EventSummaryDTO }) {
           {event.locationText || 'Location to be announced'} · {event.goingCount} going · {fmtPrice(event.price)}
         </span>
         <span className="enote">
-          <span>{event.category}</span>
+          <span>{categoryLabel(event.category)}</span>
           <span aria-hidden="true">·</span>
           <span>{v && v.reminder !== 'none' ? `Reminder ${REMINDER_LABELS[v.reminder].toLowerCase()}` : 'No reminder'}</span>
           {v?.anonymous && (
@@ -100,7 +100,7 @@ function Suggestion({ event }: { event: EventSummaryDTO }) {
   return (
     <Link className={`card ${catClass(event.category)}`} to={`/events/${event.id}`}>
       <div className="art">
-        <span className="catchip">{event.category}</span>
+        <span className="catchip">{categoryLabel(event.category)}</span>
         <span className="badge" aria-hidden="true">
           <b>{fmtMonth(event.startsAt)}</b>
           <i>{fmtDayNum(event.startsAt)}</i>
@@ -177,7 +177,7 @@ export function PlannerBody({ data }: { data: PlannerDTO }) {
 
       <section className="grid-2">
         <Bars title="Events you attended, by month" data={data.attendedByMonth} orientation="columns" />
-        <Bars title="What you go to" data={data.attendedByCategory} orientation="rows" />
+        <Bars title="What you go to" data={data.attendedByCategory.map(d => ({ ...d, label: categoryLabel(d.label) }))} orientation="rows" />
       </section>
 
       {data.suggestions.length > 0 && (

@@ -89,10 +89,15 @@ describe('GET /api/events', () => {
     expect(Date.parse(second.items[0]!.startsAt)).toBeGreaterThanOrEqual(Date.parse(first.items.at(-1)!.startsAt));
   });
 
-  it('filters by category, price, source, place, and text', async () => {
-    const food = (await request(app).get('/api/events?category=Food&limit=100')).body as Page<EventSummaryDTO>;
+  it('filters by category, price, free food, source, place, and text', async () => {
+    const social = (await request(app).get('/api/events?category=Social&limit=100')).body as Page<EventSummaryDTO>;
+    expect(social.items.length).toBeGreaterThan(0);
+    expect(social.items.every(e => e.category === 'Social')).toBe(true);
+
+    const food = (await request(app).get('/api/events?freeFood=true&limit=100')).body as Page<EventSummaryDTO>;
     expect(food.items.length).toBeGreaterThan(0);
-    expect(food.items.every(e => e.category === 'Food')).toBe(true);
+    expect(food.items.every(e => e.freeFood)).toBe(true);
+    expect(new Set(food.items.map(e => e.category)).size).toBeGreaterThan(1);
 
     const free = (await request(app).get('/api/events?free=true&limit=100')).body as Page<EventSummaryDTO>;
     expect(free.items.every(e => e.price.isFree)).toBe(true);
@@ -112,6 +117,8 @@ describe('GET /api/events', () => {
   });
 
   it('rejects bad filters with a 400', async () => {
+    const old = await request(app).get('/api/events?category=Food');
+    expect(old.status).toBe(400);
     const res = await request(app).get('/api/events?category=Gaming');
     expect(res.status).toBe(400);
     expect(res.body.error.code).toBe('invalid_request');

@@ -31,6 +31,7 @@ function item(id: string, title: string, extra: Partial<ReviewItemDTO> = {}): Re
     locationDetail: null,
     host: { name: 'Acoustic Club', organizationId: null },
     price: { isFree: true, amountCents: null, note: null },
+    freeFood: false,
     source: { kind: 'instagram', handle: '@acousticclub' },
     goingCount: 0,
     viewer: null,

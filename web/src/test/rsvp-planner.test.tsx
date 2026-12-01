@@ -67,6 +67,7 @@ function summary(id: string, title: string, day: number, extra: Partial<EventSum
     locationDetail: 'Ballroom',
     host: { name: 'Campus Radio', organizationId: null },
     price: { isFree: false, amountCents: 800, note: 'Pay at the door' },
+    freeFood: false,
     source: { kind: 'organizer', handle: null },
     goingCount: 120,
     viewer: null,
@@ -159,7 +160,7 @@ describe('Planner', () => {
     semester: 'Fall 2026',
     upcoming: [
       summary('e1', 'Open mic night', 1, { viewer: { going: true, anonymous: false, inCalendar: true, reminder: '1d', checkedIn: false } }),
-      summary('e2', 'Late-night pancake study break', 4, { viewer: { going: true, anonymous: true, inCalendar: false, reminder: 'none', checkedIn: false }, category: 'Food' })
+      summary('e2', 'Late-night pancake study break', 4, { viewer: { going: true, anonymous: true, inCalendar: false, reminder: 'none', checkedIn: false }, category: 'Social', freeFood: true })
     ],
     stats: { upcoming: 2, attendedThisSemester: 5, remindersSet: 1, inCalendar: 1 },
     attendedByMonth: [
@@ -168,7 +169,7 @@ describe('Planner', () => {
     ],
     attendedByCategory: [
       { label: 'Music', value: 3 },
-      { label: 'Food', value: 2 }
+      { label: 'Arts', value: 2 }
     ],
     suggestions: [summary('e9', 'Jazz combo recital', 6)]
   };
@@ -183,6 +184,7 @@ describe('Planner', () => {
     expect(within(comingUp).getByText('Tomorrow')).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Your route' })).toBeTruthy();
     expect(screen.getByRole('img', { name: /Events you attended, by month: Sep 2, Oct 3/ })).toBeTruthy();
+    expect(screen.getByRole('img', { name: /What you go to: Music 3, Arts & Performance 2/ })).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'You might like' })).toBeTruthy();
     expect(screen.getByText('Jazz combo recital')).toBeTruthy();
   });

@@ -91,6 +91,7 @@ input:focus { border-color: var(--blue); outline: 0; box-shadow: 0 0 0 3px var(-
 .chip:hover { border-color: var(--blue); }
 .chip[aria-pressed='true'] { background: var(--orange); border-color: var(--orange); color: var(--blue); }
 .catchip { display: inline-flex; font-size: 13px; font-weight: 700; background: var(--white); border: 1.5px solid var(--blue); color: var(--blue); border-radius: 999px; padding: 0 9px; white-space: nowrap; }
+.foodtag { display: inline-flex; font-size: 13px; font-weight: 700; color: var(--blue); background: var(--orange); border-radius: 999px; padding: 1px 10px; white-space: nowrap; }
 .going { display: inline-flex; font-size: 13px; font-weight: 700; color: var(--white); background: var(--blue); border-radius: 999px; padding: 1px 10px; white-space: nowrap; }
 .when { font-size: 13px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--blue); }
 .host { font-size: 15px; color: var(--storm); }
@@ -99,13 +100,20 @@ input:focus { border-color: var(--blue); outline: 0; box-shadow: 0 0 0 3px var(-
 .empty { text-align: center; padding: 40px 16px; align-items: center; }
 
 .cat-music { --pat: radial-gradient(rgba(255, 255, 255, 0.24) 1.6px, transparent 1.8px); --patsize: 18px 18px; }
-.cat-food { --pat: repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.14) 0 2px, transparent 2px 14px); --patsize: auto; }
+.cat-arts { --pat: repeating-radial-gradient(circle at 85% 15%, rgba(255, 255, 255, 0.16) 0 2px, transparent 2px 16px); --patsize: auto; }
 .cat-sports { --pat: linear-gradient(rgba(255, 255, 255, 0.13) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, 0.13) 1px, transparent 1px); --patsize: 22px 22px; }
 .cat-career { --pat: repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.14) 0 2px, transparent 2px 13px); --patsize: auto; }
-.cat-arts { --pat: repeating-radial-gradient(circle at 85% 15%, rgba(255, 255, 255, 0.16) 0 2px, transparent 2px 16px); --patsize: auto; }
+.cat-talks { --pat: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.13) 0 2px, transparent 2px 15px); --patsize: auto; }
+.cat-workshops { --pat: repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.14) 0 2px, transparent 2px 14px); --patsize: auto; }
+.cat-social { --pat: radial-gradient(rgba(255, 255, 255, 0.2) 3.5px, transparent 4px); --patsize: 30px 30px; }
+.cat-culture { --pat: repeating-linear-gradient(-45deg, rgba(255, 255, 255, 0.14) 0 2px, transparent 2px 14px); --patsize: auto; }
+.cat-faith { --pat: repeating-radial-gradient(circle at 50% 120%, rgba(255, 255, 255, 0.15) 0 2px, transparent 2px 18px); --patsize: auto; }
+.cat-service { --pat: conic-gradient(rgba(255, 255, 255, 0.1) 25%, transparent 0 50%, rgba(255, 255, 255, 0.1) 0 75%, transparent 0); --patsize: 26px 26px; }
 .art { position: relative; overflow: hidden; aspect-ratio: 16 / 9; border-radius: 12px; background-color: var(--blue); background-image: var(--pat); background-size: var(--patsize); }
 .art::after { content: ''; position: absolute; right: -14%; top: -30%; width: 62%; aspect-ratio: 1; border-radius: 50%; background: rgba(255, 255, 255, 0.07); }
-.cat-food .art, .cat-career .art, .art.cat-food, .art.cat-career { background-color: var(--orange); }
+/* Alternate Illini Orange and Blue so neighbouring categories look different. */
+:is(.cat-career, .cat-workshops, .cat-social, .cat-faith, .cat-arts) .art,
+.art:is(.cat-career, .cat-workshops, .cat-social, .cat-faith, .cat-arts) { background-color: var(--orange); }
 .art.sm { aspect-ratio: 1; border-radius: 10px; }
 .art.sm::after { display: none; }
 .art.wide { aspect-ratio: 21 / 9; }

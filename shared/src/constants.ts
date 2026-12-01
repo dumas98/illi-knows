@@ -4,8 +4,35 @@ export const CAMPUS_EMAIL_DOMAIN = 'illinois.edu';
 export const ROLES = ['student', 'organizer', 'admin'] as const;
 export type Role = (typeof ROLES)[number];
 
-export const CATEGORIES = ['Music', 'Food', 'Sports', 'Career', 'Arts'] as const;
+/** Event categories. Short values go in URLs and the database; labels are what people see. */
+export const CATEGORIES = ['Music', 'Arts', 'Sports', 'Career', 'Talks', 'Workshops', 'Social', 'Culture', 'Faith', 'Service'] as const;
 export type Category = (typeof CATEGORIES)[number];
+export const CATEGORY_LABELS: Record<Category, string> = {
+  Music: 'Music',
+  Arts: 'Arts & Performance',
+  Sports: 'Sports & Fitness',
+  Career: 'Career',
+  Talks: 'Talks & Academic',
+  Workshops: 'Workshops',
+  Social: 'Social',
+  Culture: 'Culture',
+  Faith: 'Faith',
+  Service: 'Service'
+};
+/** What each category covers. Shown in the event form and given to the extractor. */
+export const CATEGORY_HINTS: Record<Category, string> = {
+  Music: 'Concerts, open mics, jam sessions',
+  Arts: 'Theater, dance, film, exhibits',
+  Sports: 'Games, intramurals, climbing, yoga',
+  Career: 'Fairs, info sessions, resume reviews',
+  Talks: 'Lectures, seminars, research talks',
+  Workshops: 'Hands-on sessions and trainings',
+  Social: 'Mixers, game nights, socials',
+  Culture: 'Cultural celebrations and heritage events',
+  Faith: 'Worship, study groups, spiritual events',
+  Service: 'Volunteering and community service'
+};
+export const categoryLabel = (c: string): string => CATEGORY_LABELS[c as Category] ?? c;
 
 export const REMINDER_MINUTES = { none: 0, '1h': 60, '1d': 1440, '1w': 10080 } as const;
 export type Reminder = keyof typeof REMINDER_MINUTES;

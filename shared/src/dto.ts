@@ -44,6 +44,8 @@ export interface EventSummaryDTO {
   locationDetail: string | null;
   host: { name: string; organizationId: string | null };
   price: { isFree: boolean; amountCents: number | null; note: string | null };
+  /** Food is served (free to attendees). A tag that works with any category. */
+  freeFood: boolean;
   source: { kind: SourceKind; handle: string | null };
   goingCount: number;
   viewer: ViewerRsvpDTO | null;
@@ -85,6 +87,8 @@ export interface EventsQuery {
   category?: Category;
   source?: SourceKind;
   free?: boolean;
+  /** Only events that serve free food. */
+  freeFood?: boolean;
   q?: string;
   place?: string;
   /** Include events that have already ended. Off by default. */
@@ -132,6 +136,8 @@ export interface EventInput {
   isFree: boolean;
   priceDollars: number | null;
   priceNote: string;
+  /** Free food is served. Optional; defaults to false. */
+  freeFood?: boolean;
   /** true sends the event for review; false saves a draft. */
   submit: boolean;
   /** Check people in at the door. Off unless the organizer turns it on. */
@@ -233,6 +239,8 @@ export interface IngestListing {
   location?: string;
   hostName?: string;
   price?: { isFree: boolean; amountCents?: number; note?: string };
+  /** Free food is served. */
+  freeFood?: boolean;
   url?: string;
   /** The date was read from an image (OCR), so a reviewer should double-check it. */
   dateFromImage?: boolean;
