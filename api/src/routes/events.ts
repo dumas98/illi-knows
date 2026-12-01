@@ -77,10 +77,17 @@ async function loadVisible(id: Types.ObjectId, user: UserDoc | undefined): Promi
   return e;
 }
 
+/** Created the event or belongs to its organization (admins review events but don't run them). */
+async function isOrganizerOf(user: UserDoc | undefined, e: LeanEvent): Promise<boolean> {
+  if (!user) return false;
+  if (e.createdBy && e.createdBy.equals(user._id)) return true;
+  return !!e.host.organization && !!(await Organization.exists({ _id: e.host.organization, 'members.user': user._id }));
+}
+
 async function detailFor(id: Types.ObjectId, user: UserDoc | undefined): Promise<EventDetailDTO> {
   const e = await loadVisible(id, user);
   const rsvp = user ? await Rsvp.findOne({ user: user._id, event: id }).lean<LeanRsvp>() : null;
-  return toEventDetail(e, toViewer(rsvp));
+  return toEventDetail(e, toViewer(rsvp), await isOrganizerOf(user, e));
 }
 
 export function eventsRouter({ webUrl }: { webUrl: string }): Router {
@@ -130,9 +137,11 @@ export function eventsRouter({ webUrl }: { webUrl: string }): Router {
     const id = parse(objectId, req.params.id);
     const user = currentUser(res);
     const e = await loadVisible(id, user);
-    if (e.status === 'published') await Event.updateOne({ _id: id }, { $inc: { 'stats.viewCount': 1 } });
+    const organizer = await isOrganizerOf(user, e);
+    // Organizers checking their own page don't inflate its page views.
+    if (e.status === 'published' && !organizer) await Event.updateOne({ _id: id }, { $inc: { 'stats.viewCount': 1 } });
     const rsvp = user ? await Rsvp.findOne({ user: user._id, event: id }).lean<LeanRsvp>() : null;
-    res.json(toEventDetail(e, toViewer(rsvp)));
+    res.json(toEventDetail(e, toViewer(rsvp), organizer));
   });
 
   router.post('/:id/checkin', requireUser, async (req, res) => {

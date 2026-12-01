@@ -79,7 +79,8 @@ const detail = (viewer: EventDetailDTO['viewer']): EventDetailDTO => ({
   description: 'Six bands.',
   status: 'published',
   publishedAt: null,
-  checkIn: { enabled: false, opensAt: inDays(3), closesAt: inDays(3, 3) }
+  checkIn: { enabled: false, opensAt: inDays(3), closesAt: inDays(3, 3) },
+  viewerIsOrganizer: false
 });
 
 function jsonResponse(body: unknown) {

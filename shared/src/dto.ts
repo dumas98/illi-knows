@@ -55,6 +55,8 @@ export interface EventDetailDTO extends EventSummaryDTO {
   publishedAt: string | null;
   /** Door check-in, when the organizer turned it on. */
   checkIn: { enabled: boolean; opensAt: string; closesAt: string };
+  /** The signed-in viewer runs this event (they created it or belong to its organization). */
+  viewerIsOrganizer: boolean;
 }
 
 export interface AttendeeDTO {

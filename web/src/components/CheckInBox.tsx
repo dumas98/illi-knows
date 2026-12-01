@@ -1,4 +1,5 @@
 import { useId, useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 import type { EventDetailDTO } from '@illi-knows/shared';
 import { useAuth } from '../auth/context';
 import { ApiError } from '../lib/api';
@@ -16,6 +17,18 @@ export function CheckInBox({ event, now }: { event: EventDetailDTO; now: number 
   const [error, setError] = useState('');
 
   if (!event.checkIn.enabled || event.status !== 'published') return null;
+  // Organizers run check-in from their screen; the box is for the people arriving.
+  if (event.viewerIsOrganizer) {
+    return (
+      <div className="cbox">
+        <strong>Check-in is on</strong>
+        <span className="small muted">Show the QR code and short code at the entrance from your check-in screen.</span>
+        <Link className="btn btn-primary" to={`/organize/${event.id}/checkin`}>
+          Open the check-in screen
+        </Link>
+      </div>
+    );
+  }
   const opens = Date.parse(event.checkIn.opensAt);
   const closes = Date.parse(event.checkIn.closesAt);
   if (now > closes && !event.viewer?.checkedIn) return null;
@@ -74,7 +87,7 @@ export function CheckInBox({ event, now }: { event: EventDetailDTO; now: number 
           autoComplete="off"
           autoCapitalize="characters"
           spellCheck={false}
-          placeholder="K7QPM"
+          placeholder="Code at the door"
           aria-invalid={!!error || undefined}
           aria-describedby={error ? `${inputId}-err` : undefined}
           onChange={e => setCode(e.target.value.toUpperCase())}

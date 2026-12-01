@@ -42,6 +42,7 @@ function event(extra: Partial<EventDetailDTO> = {}): EventDetailDTO {
     status: 'published',
     publishedAt: iso(-5000),
     checkIn: { enabled: true, opensAt: iso(-20), closesAt: iso(160) },
+    viewerIsOrganizer: false,
     ...extra
   };
 }
@@ -113,6 +114,14 @@ describe('Check-in box on the event page', () => {
     fireEvent.change(screen.getByLabelText('Check in at the door'), { target: { value: 'K7QPM' } });
     fireEvent.click(screen.getByRole('button', { name: 'Check in' }));
     expect(requireSignIn).toHaveBeenCalledWith('Sign in to check in', expect.any(Function));
+  });
+});
+
+describe('Organizers on their own event page', () => {
+  it('get a link to their check-in screen instead of the code box', () => {
+    wrap(<CheckInBox event={event({ viewerIsOrganizer: true })} now={NOW} />, authFor(true));
+    expect(screen.getByRole('link', { name: 'Open the check-in screen' }).getAttribute('href')).toBe('/organize/e1/checkin');
+    expect(screen.queryByRole('button', { name: 'Check in' })).toBeNull();
   });
 });
 

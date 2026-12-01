@@ -229,9 +229,30 @@ export function EventPage() {
     <>
       {e.status !== 'published' && (
         <div className="notice" role="note">
-          <strong>{EVENT_STATUS_LABELS[e.status]}.</strong> Only you, your organization, and reviewers can see this page until the event is published.{' '}
-          <Link to={`/organize/${e.id}/edit`}>Edit event</Link>
+          <strong>{EVENT_STATUS_LABELS[e.status]}.</strong> Only you, your organization, and reviewers can see this page until the event is published.
         </div>
+      )}
+      {e.viewerIsOrganizer && (
+        <nav className="orgbar" aria-label="Organizer tools">
+          <span className="small strong">You&apos;re running this event</span>
+          <span className="row" style={{ gap: 8 }}>
+            {Date.parse(e.endsAt) > now && (
+              <Link className="btn btn-sm" to={`/organize/${e.id}/edit`}>
+                Edit event
+              </Link>
+            )}
+            {Date.parse(e.endsAt) > now && (
+              <Link className="btn btn-sm" to={`/organize/${e.id}/checkin`}>
+                {e.checkIn.enabled ? 'Check-in screen' : 'Set up check-in'}
+              </Link>
+            )}
+            {e.status === 'published' && (
+              <Link className="btn btn-sm" to={`/insights/${e.id}`}>
+                Insights
+              </Link>
+            )}
+          </span>
+        </nav>
       )}
       <section style={{ gap: 10 }}>
         <Link to="/discover">Back to events</Link>

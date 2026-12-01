@@ -63,6 +63,19 @@ describe('Turning check-in on', () => {
   });
 });
 
+describe('The event page for its organizer', () => {
+  it('marks the organizer (not admins or students) and does not count their views', async () => {
+    const views = async () => (await Event.findById(eventId).lean())!.stats!.viewCount;
+    const before = await views();
+    const own = (await request(app).get(`/api/events/${eventId}`).set(auth('organizer'))).body as EventDetailDTO;
+    expect(own.viewerIsOrganizer).toBe(true);
+    expect(await views()).toBe(before);
+    expect(((await request(app).get(`/api/events/${eventId}`).set(auth('admin'))).body as EventDetailDTO).viewerIsOrganizer).toBe(false);
+    expect(((await request(app).get(`/api/events/${eventId}`)).body as EventDetailDTO).viewerIsOrganizer).toBe(false);
+    expect(await views()).toBe(before + 2);
+  });
+});
+
 describe('Checking in', () => {
   it('waits for the window, unless the organizer opens it early', async () => {
     const { code } = await status();

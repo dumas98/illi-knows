@@ -496,3 +496,5 @@ main:focus { outline: none; }
 .check-hint { align-items: flex-start; }
 .check-hint input { margin-top: 3px; }
 .check-hint > span { display: flex; flex-direction: column; gap: 2px; }
+.orgbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 10px 14px; border: 1px solid var(--line); border-left: 4px solid var(--orange); border-radius: 10px; background: var(--white); }
+.codeinput::placeholder { font-family: var(--body); font-weight: 400; letter-spacing: 0; text-transform: none; }

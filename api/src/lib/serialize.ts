@@ -94,7 +94,7 @@ export function toEventSummary(e: LeanEvent, viewer: ViewerRsvpDTO | null = null
   };
 }
 
-export function toEventDetail(e: LeanEvent, viewer: ViewerRsvpDTO | null = null): EventDetailDTO {
+export function toEventDetail(e: LeanEvent, viewer: ViewerRsvpDTO | null = null, viewerIsOrganizer = false): EventDetailDTO {
   return {
     ...toEventSummary(e, viewer),
     description: e.description ?? '',
@@ -103,7 +103,8 @@ export function toEventDetail(e: LeanEvent, viewer: ViewerRsvpDTO | null = null)
     checkIn: (() => {
       const w = checkInWindow(e);
       return { enabled: !!e.checkIn?.enabled, opensAt: w.opensAt.toISOString(), closesAt: w.closesAt.toISOString() };
-    })()
+    })(),
+    viewerIsOrganizer
   };
 }
 
