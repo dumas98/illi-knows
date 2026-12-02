@@ -6,7 +6,7 @@ import urllib.request
 from collections import Counter
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
-from typing import Any
+from typing import Any, Callable
 
 from icalendar import Calendar
 
@@ -22,6 +22,8 @@ class FeedResult:
     source: dict[str, Any]
     listings: list[Listing] = field(default_factory=list)
     stats: Counter = field(default_factory=Counter)
+    # Runs after the API accepted the listings (the flyer folder moves its images to done/).
+    after_send: Callable[[], int] | None = None
 
 
 def download(url: str, timeout: int = 60) -> bytes:

@@ -8,6 +8,7 @@ The plan and the reasoning behind each rule are in [docs/extractor-plan.md](../d
 |---|---|---|
 | `oneillinois` | [sources/oneillinois.py](extractor/sources/oneillinois.py) | OneIllinois's public iCal feed of student-organization events |
 | `campus` | [sources/campus_calendar.py](extractor/sources/campus_calendar.py) | The university's "General Events" calendar feed |
+| `flyers` | [sources/flyers.py](extractor/sources/flyers.py) | Instagram screenshots and flyer photos in `extractor/inbox/`, read by a vision model on Lumen |
 | `grainger` | [sources/grainger_seminars.py](extractor/sources/grainger_seminars.py) | Grainger engineering seminars and speaker series ([grainger.illinois.edu/calendars/seminars](https://grainger.illinois.edu/calendars/seminars)), calendar 2995 |
 
 ## Set up
@@ -38,6 +39,24 @@ cp .env.example .env   # then fill in INGEST_API_KEY
 Each run prints what it read, what it skipped and why, how categories were chosen, and what the API did with the listings (created, updated, unchanged, invalid, and the flags it raised). Re-running is safe: the API updates listings that are still waiting for review and leaves reviewed ones alone.
 
 On GitHub: **Actions → Extractor → Run workflow** runs it against the live API (a dry run unless you untick it). It needs the `INGEST_API_KEY` repository secret.
+
+## Flyers and Instagram posts
+
+Drop images (PNG, JPEG or WebP) into `extractor/inbox/`, which git ignores:
+
+```
+extractor/inbox/
+  poster.jpg                 a flyer from anywhere → listed under "Flyer folder"
+  poster.txt                 optional: the caption; a first line that's a link becomes the event's link
+  @acousticclub/post.png     a post from that Instagram account → listed under @acousticclub
+  @acousticclub/post.txt     its caption, with the post's link on the first line
+```
+
+Then `.venv/bin/python -m extractor run --source flyers` (or a plain `run`, which includes it). Each image goes to Lumen once (about 0.0006 coins), and after the API accepts its listings it moves to `inbox/done/`, so it's never paid for twice. Images the model couldn't read stay in the inbox for the next run. A dry run reads them but sends and moves nothing.
+
+Every flyer listing is flagged "date read from an image", so "Approve all" leaves them for a person to check. The model's quality is measured with the eval set: see [eval/README.md](eval/README.md) and run `.venv/bin/python -m extractor eval`.
+
+Needs `LUMEN_API_KEY` in `extractor/.env`. Optional: `EXTRACTOR_MODEL` (default `qwen3.8-27b`), `FLYER_DIR` (another inbox folder).
 
 ## Check
 

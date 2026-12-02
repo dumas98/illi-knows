@@ -15,6 +15,7 @@ __pycache__/
 .venv/
 *.egg-info/
 api/backups/
+extractor/inbox/
 .pytest_cache/
 .ruff_cache/
 !web/.env.production

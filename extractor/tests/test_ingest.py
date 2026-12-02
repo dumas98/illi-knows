@@ -76,7 +76,7 @@ def test_dry_run_writes_the_listings_and_sends_nothing(tmp_path, monkeypatch):
     code = cli.main(["run", "--source", "oneillinois", "--file", f"oneillinois={feed}", "--dry-run", "--out", str(out)])
     assert code == 0
     written = json.loads(out.read_text())
-    assert [x["title"] for x in written["oneillinois"]["listings"]] == ["Board game night"]
+    assert [x["title"] for x in written["oneillinois"][0]["listings"]] == ["Board game night"]
     assert NOW < later(1)
 
 

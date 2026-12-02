@@ -1,0 +1,42 @@
+[
+  {
+    "image": "sample-jazz-night.png",
+    "caption": "",
+    "today": "2026-12-01",
+    "events": [
+      {
+        "title": "Jazz Night",
+        "date": "2026-12-11",
+        "start_time": "19:30",
+        "end_time": "21:30",
+        "location": "Illini Union, Room 314A",
+        "category": "Music",
+        "is_free": true,
+        "free_food": false
+      }
+    ]
+  },
+  {
+    "image": "sample-resume-pizza.png",
+    "caption": "Bring a printed copy!",
+    "today": "2026-12-01",
+    "events": [
+      {
+        "title": "Resume Review + Pizza",
+        "date": "2026-12-08",
+        "start_time": "17:00",
+        "end_time": "19:00",
+        "location": "Grainger Library 335",
+        "category": "Career",
+        "is_free": true,
+        "free_food": false
+      }
+    ]
+  },
+  {
+    "image": "sample-sublease.png",
+    "caption": "",
+    "today": "2026-12-01",
+    "events": []
+  }
+]

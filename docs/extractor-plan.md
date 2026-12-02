@@ -261,7 +261,7 @@ Before trusting it, collect about 30 real items: 20 flyers and 10 emails, includ
 |---|---|---|
 | E1 ✓ | Skeleton (listing format, ingest client, `run` command) + OneIllinois and campus calendar feeds with filters, category table, and clean-up | About 300 real club and campus events for the next two weeks appear in the review queue, sorted into our categories |
 | E2 ✓ | API: "location on the source page" and "approve all from a source" (Review → By source) | OneIllinois events show "Location on OneIllinois", and an admin can approve a day's feed in one step |
-| E3 | Flyer folder + Lumen vision extraction + eval set of 20 flyers | A dropped Instagram screenshot shows up in review with the right date, place, category, and free-food tag |
+| E3 ✓ | Flyer folder + Lumen vision extraction + eval set (3 samples so far; grow to 20 real flyers) | A dropped Instagram screenshot shows up in review with the right date, place, category, and free-food tag |
 | E4 | Email inbox (IMAP), multi-event emails, attachments | A forwarded newsletter becomes several listings |
 | E5 | "Submit a flyer" in the app, or Instagram business discovery; venue pages if still needed | Club posts arrive without anyone saving screenshots |
 
@@ -289,6 +289,10 @@ What came up while building it:
 - **Two API bugs, fixed:** re-sending a listing whose location doesn't match a building crashed (MongoDB "conflict at 'location'"), and a room description over 120 characters failed the whole batch. Now one bad listing is reported as `invalid` and the rest still go through.
 - **The API logged the `X-Api-Key` header.** Keys and sign-in tokens are now redacted from request logs. Rotate `INGEST_API_KEY` on Render if the logs were ever shared.
 - 48 campus locations didn't match a building. Adding aliases for the most common ones to the API's place list would put many of them on the map.
+
+### E3 result (2026-12-01)
+
+The `flyers` source reads `extractor/inbox/` (one subfolder per Instagram account, optional `.txt` caption with the post's link) with `qwen3.8-27b` on Lumen, reasoning off, JSON held to the schema. Images over 1,600 px are shrunk first. Listings are always flagged `dateFromImage`; images move to `inbox/done/` once the API accepts them. `python -m extractor eval` scores the model field by field; on the three sample flyers it got every field right, and a sublease ad came back as no event or as an event without a time (skipped). Real flyers still need to be added to the set.
 
 ## API follow-ups this will need
 

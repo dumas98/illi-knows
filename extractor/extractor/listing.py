@@ -36,6 +36,12 @@ class Listing:
     free_food: bool = False
     # The source shows the location only to signed-in people; the API links to `url` instead.
     location_at_source: bool = False
+    # None: the source doesn't say (the API then treats it as free).
+    is_free: bool | None = None
+    price_cents: int | None = None
+    # Read from an image: a reviewer double-checks the date.
+    date_from_image: bool = False
+    maybe_not_event: bool = False
 
     def to_json(self) -> dict[str, Any]:
         """The listing as the API expects it, with text cut to the API's limits."""
@@ -59,6 +65,16 @@ class Listing:
             out["freeFood"] = True
         if self.location_at_source and "url" in out and "location" not in out:
             out["locationAtSource"] = True
+        if self.is_free is not None:
+            out["price"] = (
+                {"isFree": True}
+                if self.is_free or not self.price_cents
+                else {"isFree": False, "amountCents": self.price_cents}
+            )
+        if self.date_from_image:
+            out["dateFromImage"] = True
+        if self.maybe_not_event:
+            out["maybeNotEvent"] = True
         return out
 
 
