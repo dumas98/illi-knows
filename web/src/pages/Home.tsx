@@ -5,6 +5,7 @@ import { SignInForm } from '../auth/SignInForm';
 import { EventMapList } from '../components/EventMapList';
 import { LoadState } from '../components/LoadState';
 import { catClass, dayKey, fmtLongDay } from '../lib/format';
+import { CategoryArt } from '../components/CategoryArt';
 import { useAllEvents, usePlaces } from '../queries';
 import { usePageTitle } from '../lib/usePageTitle';
 
@@ -123,7 +124,9 @@ export function Home() {
             const n = all.filter(e => e.category === c).length;
             return (
               <button key={c} type="button" className={`cattile ${catClass(c)}`} onClick={() => navigate(`/discover?category=${c}`)}>
-                <span className="art" aria-hidden="true" />
+                <span className="art" aria-hidden="true">
+                  <CategoryArt category={c} />
+                </span>
                 <span>
                   <strong>{CATEGORY_LABELS[c]}</strong>
                   <br />

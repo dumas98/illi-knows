@@ -185,6 +185,19 @@ input:focus { border-color: var(--blue); outline: 0; box-shadow: 0 0 0 3px var(-
 .cattile > span:last-child { padding: 12px 14px 14px; }
 .cattile strong { font-family: var(--display); font-size: 16px; }
 .cattile:hover strong { text-decoration: underline; text-decoration-color: var(--orange); }
+
+/* Category illustrations: white line art plus the tile's accent (orange on blue tiles, blue on orange). */
+.art { --accent: var(--orange); }
+.art:is(.cat-career, .cat-workshops, .cat-social, .cat-faith, .cat-arts), :is(.cat-career, .cat-workshops, .cat-social, .cat-faith, .cat-arts) .art { --accent: var(--blue); }
+.catart { position: absolute; z-index: 1; right: 7%; bottom: 8%; height: 80%; width: auto; aspect-ratio: 1; overflow: visible; transition: transform 0.25s ease; }
+.cattile:hover .catart, .cattile:focus-visible .catart { transform: rotate(-4deg) scale(1.06); }
+@media (prefers-reduced-motion: reduce) { .catart { transition: none; } }
+.catart .ln { fill: none; stroke: #ffffff; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+.catart .thin { stroke-width: 3.5; }
+.catart .ac { fill: var(--accent); }
+.catart .fill { fill: #ffffff; }
+.catart .acs { fill: none; stroke: var(--accent); stroke-width: 4; stroke-linecap: round; }
+
 .cattile span span { font-size: 14px; color: var(--storm); }
 
 .cmap { position: relative; background: var(--blue); border-radius: 14px; overflow: hidden; touch-action: none; user-select: none; }
