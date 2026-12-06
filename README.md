@@ -2,6 +2,8 @@
 
 A campus events platform. Students discover events on a list, a week grid, or a campus map, RSVP (publicly or anonymously), and keep a planner. Organizers post events and track RSVPs and check-ins. Admins review every listing before it goes live.
 
+Live at https://illi-knows.web.app.
+
 This is a student class project. It isn't affiliated with or endorsed by the University of Illinois.
 
 ## Running it locally
@@ -24,21 +26,25 @@ npm run e2e:api -w @illi-knows/api
 In a second terminal, then open http://localhost:5173:
 
 ```bash
-API_PROXY=http://localhost:4100 npm run dev:web             # Mac/Linux
-$env:API_PROXY='http://localhost:4100'; npm run dev:web     # Windows (PowerShell)
+API_PROXY=http://localhost:4100 npm run dev:web         # Mac/Linux
+
+$env:API_PROXY='http://localhost:4100';                 # Windows (PowerShell)
+npm run dev:web
 ```
 
 ### Full setup
 
 A saved database and real sign-in through the Firebase Auth emulator. Needs Docker Desktop running.
 
+If the quick start is running, stop it (Ctrl+C) and use new terminals.
+
 ```bash
 cp api/.env.example api/.env
 docker run -d --name illi-knows-mongo -p 27017:27017 mongo    # next time: docker start illi-knows-mongo
-npm run seed                          # fills the dev database with a fake semester
-npm run emulators                     # leave running; the rest go in other terminals
-npm run dev:api                       # http://localhost:4000/api/health
-npm run dev:web                       # http://localhost:5173
+npm run seed                    # fills the dev database with a fake semester
+npm run emulators               # leave running; the rest go in other terminals:
+npm run dev:api                 # http://localhost:4000/api/health
+npm run dev:web                 # http://localhost:5173
 ```
 
 To sign in, choose **Google**, then **Add new account**, with any `@illinois.edu` address.
@@ -59,7 +65,7 @@ Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright
 | `api/` | Express 5 + TypeScript API, Mongoose models, seed script |
 | `web/` | React + TypeScript + Vite frontend |
 | `shared/` | Enums and API types used by both |
-| `extractor/` | Python event extractor: reads the OneIllinois and campus calendar feeds and sends listings to the review queue. See [extractor/README.md](extractor/README.md) |
+| `extractor/` | Python event extractor: reads campus calendars and flyers and sends listings to the review queue. See [extractor/README.md](extractor/README.md) |
 | `docs/` | [Build plan](docs/build-plan.md), [database schema](docs/database-schema.md), [ingestion contract](docs/ingestion-contract.md) and [extractor plan](docs/extractor-plan.md) for the Python extractor |
 | `mock/` | The approved design mock |
 

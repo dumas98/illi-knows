@@ -13,7 +13,7 @@ The plan and the reasoning behind each rule are in [docs/extractor-plan.md](../d
 
 ## Set up
 
-Python 3.9 or newer.
+Python 3.9 or newer. On Windows, use `python` instead of `python3`, and `.venv\Scripts\` wherever this page says `.venv/bin/`.
 
 ```bash
 cd extractor
@@ -22,8 +22,6 @@ python3 -m venv .venv
 .venv/bin/python -m pip install -e '.[dev]'
 cp .env.example .env   # then fill in INGEST_API_KEY
 ```
-
-On Windows, use `python` instead of `python3`, and `.venv\Scripts\` wherever this page says `.venv/bin/`.
 
 `ILLI_KNOWS_API` defaults to `http://localhost:4000`, so a run only reaches the live site when you point it there on purpose.
 
