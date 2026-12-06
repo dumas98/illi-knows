@@ -102,7 +102,8 @@ export function toEventSummary(e: LeanEvent, viewer: ViewerRsvpDTO | null = null
     freeFood: !!e.freeFood,
     source: { kind: (e.source?.kind ?? 'organizer') as SourceKind, handle: e.source?.handle ?? null, url: e.source?.url ?? null },
     goingCount: e.stats?.goingCount ?? 0,
-    viewer
+    viewer,
+    ...(e.banner?.version ? { bannerVersion: e.banner.version } : {})
   };
 }
 
@@ -110,7 +111,6 @@ export function toEventDetail(e: LeanEvent, viewer: ViewerRsvpDTO | null = null,
   const zoomUrl = e.status === 'published' && viewer?.going && e.location?.kind === 'online' ? e.location.zoomUrl : undefined;
   return {
     ...toEventSummary(e, viewer),
-    ...(e.banner?.version ? { bannerVersion: e.banner.version } : {}),
     ...(zoomUrl ? { zoomUrl } : {}),
     description: e.description ?? '',
     ...(e.descriptionHtml ? { descriptionHtml: e.descriptionHtml } : {}),

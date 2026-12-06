@@ -1,18 +1,19 @@
 import { Link } from 'react-router-dom';
 import { categoryLabel, type EventSummaryDTO } from '@illi-knows/shared';
+import { EventArt } from './EventArt';
 import { catClass, dayKey, fmtDayNum, fmtLongDay, fmtMonth, fmtPrice, fmtTime, relativeDay, whereText } from '../lib/format';
 
 function EventCard({ event }: { event: EventSummaryDTO }) {
   const sameDay = dayKey(event.startsAt) === dayKey(event.endsAt);
   return (
     <Link className={`hcard ${catClass(event.category)}`} to={`/events/${event.id}`}>
-      <div className="art" aria-hidden="true">
+      <EventArt event={event}>
         <span className="catchip">{categoryLabel(event.category)}</span>
         <span className="badge">
           <b>{fmtMonth(event.startsAt)}</b>
           <i>{fmtDayNum(event.startsAt)}</i>
         </span>
-      </div>
+      </EventArt>
       <div className="hbody">
         <span className="when">
           {fmtTime(event.startsAt)}

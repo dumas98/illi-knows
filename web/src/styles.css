@@ -197,6 +197,10 @@ input:focus { border-color: var(--blue); outline: 0; box-shadow: 0 0 0 3px var(-
 .catart .ac { fill: var(--accent); }
 .catart .fill { fill: #ffffff; }
 .catart .acs { fill: none; stroke: var(--accent); stroke-width: 4; stroke-linecap: round; }
+/* On event cards: the date badge sits bottom left, so the drawing stays right; small map-row squares center it. */
+.art .catart { pointer-events: none; }
+.art.sm .catart { right: 14%; bottom: 14%; height: 72%; }
+.art.wide .catart { height: 76%; right: 5%; }
 
 .cattile span span { font-size: 14px; color: var(--storm); }
 

@@ -15,6 +15,7 @@ test('a guest browses every Discover view and is asked to sign in to RSVP', asyn
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Discover' }).click();
   await expect(page.getByRole('heading', { name: 'Discover events' })).toBeVisible();
   await expect(page.locator('.hcard').first()).toBeVisible();
+  await expect(page.locator('.hcard .art .catart').first()).toBeVisible(); // category drawing when there's no banner
   await expect(page).toHaveTitle('Discover events · Illi-Knows');
   await expectAccessible(page, 'Discover, list');
 

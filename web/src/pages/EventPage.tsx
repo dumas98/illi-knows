@@ -3,9 +3,10 @@ import { Link, useParams } from 'react-router-dom';
 import { categoryLabel, EVENT_STATUS_LABELS, REMINDER_LABELS, REMINDERS, SOURCE_LABELS, type EventDetailDTO, type Reminder } from '@illi-knows/shared';
 import { useAuth } from '../auth/context';
 import { CampusMap } from '../components/CampusMap';
+import { EventArt } from '../components/EventArt';
 import { API_URL, ApiError } from '../lib/api';
-import { catClass, fmtLongDay, fmtMonth, fmtDayNum, fmtPrice, fmtTime, initials, locationSite, whereText } from '../lib/format';
-import { useAttendees, useEvent, useEventBanner, useImageSource, usePlaces, useRsvp } from '../queries';
+import { fmtLongDay, fmtMonth, fmtDayNum, fmtPrice, fmtTime, initials, locationSite, whereText } from '../lib/format';
+import { useAttendees, useEvent, usePlaces, useRsvp } from '../queries';
 import { useToast } from '../toast-context';
 import { usePageTitle } from '../lib/usePageTitle';
 import { Select } from '../components/Menu';
@@ -225,8 +226,6 @@ export function RsvpPanel({ event }: { event: EventDetailDTO }) {
 export function EventPage() {
   const { id } = useParams();
   const event = useEvent(id);
-  const banner = useEventBanner(id, event.data?.bannerVersion);
-  const bannerRef = useImageSource(banner.data);
   usePageTitle(event.data?.title ?? (event.isError ? 'Event not found' : 'Event'));
   const places = usePlaces();
   const [now] = useState(() => Date.now());
@@ -307,14 +306,13 @@ export function EventPage() {
       </section>
       <div className="ev-layout">
         <div className="stack" style={{ gap: 32 }}>
-          <div className={`art wide ${banner.data ? 'has-banner' : catClass(e.category)}`}>
-            {banner.data && <img className="event-banner" ref={bannerRef} alt="" />}
+          <EventArt event={e} className="wide" hidden={false}>
             <span className="catchip">{categoryLabel(e.category)}</span>
             <span className="badge" aria-hidden="true">
               <b>{fmtMonth(e.startsAt)}</b>
               <i>{fmtDayNum(e.startsAt)}</i>
             </span>
-          </div>
+          </EventArt>
           <section style={{ gap: 10 }}>
             <h2>Details</h2>
             <EventDescription eventId={e.id} text={e.description || 'The host has not added a description yet.'} html={e.descriptionHtml} />

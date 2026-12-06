@@ -54,10 +54,11 @@ export interface EventSummaryDTO {
   source: { kind: SourceKind; handle: string | null; url: string | null };
   goingCount: number;
   viewer: ViewerRsvpDTO | null;
+  /** Set when the event has an uploaded banner; changes when the banner does. Cards and the event page show it. */
+  bannerVersion?: string;
 }
 
 export interface EventDetailDTO extends EventSummaryDTO {
-  bannerVersion?: string;
   /** Available to attendees with an active RSVP. */
   zoomUrl?: string;
   description: string;
