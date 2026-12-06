@@ -12,6 +12,7 @@ import { checkInKeys, checkInWindow, qrToken } from '../services/checkin.js';
 import { EventBody, rescheduleReminders, toFields } from '../services/eventInput.js';
 
 const DAY = 86_400_000;
+const UpdateEventBody = EventBody.extend({ removeBanner: z.boolean().optional() });
 
 const CheckInSettings = z
   .object({
@@ -108,7 +109,10 @@ export function organizerRouter({ webUrl }: { webUrl: string }): Router {
     const now = new Date();
     requireEditable(existing, now);
     const { fields: input, image, descriptionFiles } = await eventWithImages(req);
-    const body = parse(EventBody, input);
+    const { removeBanner, ...body } = parse(UpdateEventBody, input);
+    if (removeBanner && image) {
+      throw new HttpError(400, 'invalid_banner', 'Choose whether to remove or replace the banner.');
+    }
     // Live or waiting events always go back to review; drafts and returned events can stay as they are.
     const submit = body.submit || existing.status === 'published' || existing.status === 'in_review';
     const { flags, ...fields } = await toFields(user, { ...body, submit }, now);
@@ -118,14 +122,22 @@ export function organizerRouter({ webUrl }: { webUrl: string }): Router {
     const update: Record<string, unknown> = {
       // Hosting as yourself makes you the owner, so you keep access once the organization is removed.
       $set: { ...fields, descriptionImages, ...(banner ? { banner } : {}), status, 'review.flags': flags, ...(fields.host.organization ? {} : { createdBy: user._id }) },
+      ...(removeBanner ? { $unset: { banner: 1 } } : {}),
       ...(submit ? { $push: { 'review.history': { decision: 'submitted', by: user._id, at: now } } } : {})
     };
-    const uploading = !!banner || descriptionFiles.size > 0;
-    const filter = uploading
-      ? { _id: id, status: existing.status as EventStatus, endsAt: { $gte: new Date() }, ...(await scopeFor(user)) }
+    const changingBanner = !!banner || !!removeBanner;
+    const changingImages = changingBanner || descriptionFiles.size > 0;
+    const filter = changingImages
+      ? {
+        _id: id,
+        status: existing.status as EventStatus,
+        endsAt: { $gte: new Date() },
+        ...(changingBanner ? { 'banner.version': existing.banner?.version ?? null } : {}),
+        ...(await scopeFor(user))
+      }
       : { _id: id };
     const result = await Event.updateOne(filter, update, { runValidators: true });
-    if (uploading && !result.matchedCount) {
+    if (changingImages && !result.matchedCount) {
       throw new HttpError(409, 'event_changed', 'This event changed while saving. Reload and try again.');
     }
     if (body.checkIn !== undefined && body.checkIn !== !!existing.checkIn?.enabled) await setCheckIn(id, body.checkIn);

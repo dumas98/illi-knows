@@ -218,26 +218,16 @@ type EventFiles = { banner?: File; descriptionImages: [string, File][] };
 export function useSaveEvent(id?: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ input, banner, descriptionImages }: { input: EventInput } & EventFiles) => {
+    mutationFn: ({ input, banner, descriptionImages, removeBanner }: { input: EventInput; removeBanner?: boolean } & EventFiles) => {
       const path = id ? `/api/organizer/events/${id}` : '/api/organizer/events';
       const method = id ? 'PUT' : 'POST';
-      if (banner || descriptionImages.length) return saveEventWithImages<OrganizerEventDTO>(path, method, input, banner, descriptionImages);
-      return api<OrganizerEventDTO>(path, { method, body: input });
+      const body = id && removeBanner ? { ...input, removeBanner: true } : input;
+      if (banner || descriptionImages.length) return saveEventWithImages<OrganizerEventDTO>(path, method, body, banner, descriptionImages);
+      return api<OrganizerEventDTO>(path, { method, body });
     },
-    onSuccess: () => invalidateAfterOrganizerChange(qc)
-  });
-}
-
-export function useRemoveEventBanner(id: string | undefined) {
-  const qc = useQueryClient();
-  const { me } = useAuth();
-  return useMutation({
-    mutationFn: () => api<OrganizerEventDTO>(`/api/organizer/events/${id}/banner`, { method: 'DELETE' }),
-    onSuccess: event => {
-      qc.setQueryData(['organizer', 'event', id, me?.id ?? null], event);
+    onSuccess: (_event, { banner, removeBanner }) => {
       invalidateAfterOrganizerChange(qc);
-      void qc.invalidateQueries({ queryKey: ['review'] });
-      void qc.invalidateQueries({ queryKey: ['event-banner', id] });
+      if (banner || removeBanner) void qc.invalidateQueries({ queryKey: ['review'] });
     }
   });
 }

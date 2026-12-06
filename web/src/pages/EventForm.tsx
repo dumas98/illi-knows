@@ -4,10 +4,11 @@ import { CATEGORIES, CATEGORY_HINTS, CATEGORY_LABELS, type Category, type PlaceK
 import { useAuth } from '../auth/context';
 import { ApiError } from '../lib/api';
 import { campusMinutes, dayKey } from '../lib/format';
-import { useAddTip, useEventBanner, useImageSource, useOrganizerEvent, usePlaces, useRemoveEventBanner, useSaveEvent } from '../queries';
+import { useAddTip, useEventBanner, useImageSource, useOrganizerEvent, usePlaces, useSaveEvent } from '../queries';
 import { useToast } from '../toast-context';
 import { usePageTitle } from '../lib/usePageTitle';
 import { SignInToOrganize, StatusPill } from './Organize';
+import { BannerEditor, BANNER_FILE_LIMIT } from '../components/BannerEditor';
 import { Combobox, Select } from '../components/Menu';
 import { SimpleEditor } from '../components/simple-editor/SimpleEditor';
 
@@ -125,31 +126,24 @@ function Field({ id, label, error, hint, children }: { id: string; label: string
 
 const BANNER_FILE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
-function BannerField({ event, remove, disabled, file, setFile, formError }: {
+function BannerField({ event, disabled, change, setChange, formError }: {
   event?: OrganizerEventDTO;
-  remove: ReturnType<typeof useRemoveEventBanner>;
   disabled: boolean;
-  file?: File;
-  setFile: (file: File | undefined) => void;
+  change?: File | null;
+  setChange: (change: File | null | undefined) => void;
   formError?: string;
 }) {
   const id = useId();
-  const toast = useToast();
   const stored = useEventBanner(event?.id, event?.bannerVersion);
+  const [editor, setEditor] = useState<{ source: Blob; newSelection: boolean }>();
   const [error, setError] = useState('');
-  const preview = file ?? stored.data;
+  const preview = change === undefined ? stored.data : change ?? undefined;
   const imageRef = useImageSource(preview);
   const message = error || formError;
-
-  const removeBanner = () => {
+  const hasSavedBanner = !!event?.bannerVersion;
+  const updateBanner = (next: File | null | undefined) => {
     setError('');
-    remove.mutate(undefined, {
-      onSuccess: updated => {
-        setFile(undefined);
-        toast(event?.status === 'published' && updated.status === 'in_review' ? 'Banner removed. Event sent for review.' : 'Banner removed');
-      },
-      onError: err => setError(err.message)
-    });
+    setChange(next);
   };
 
   return (
@@ -159,10 +153,12 @@ function BannerField({ event, remove, disabled, file, setFile, formError }: {
         JPEG, PNG, or WebP up to 2 MB. A wide image works best. The banner is saved with the event.
       </p>
       {preview ? (
-        <img className="event-banner banner-preview" ref={imageRef} alt={file ? 'Selected banner preview' : 'Current event banner'} />
-      ) : event?.bannerVersion && stored.isPending ? (
+        <img className="event-banner banner-preview" ref={imageRef} alt={change ? 'Selected banner preview' : 'Current event banner'} />
+      ) : change === null ? (
+        <p className="small muted" role="status">The banner will be removed when you save.</p>
+      ) : hasSavedBanner && stored.isPending ? (
         <p className="small muted" role="status">Loading current banner…</p>
-      ) : event?.bannerVersion && stored.isError ? (
+      ) : hasSavedBanner && stored.isError ? (
         <p className="small muted">Couldn&apos;t load the current banner.</p>
       ) : null}
       <input
@@ -177,30 +173,44 @@ function BannerField({ event, remove, disabled, file, setFile, formError }: {
           const selected = e.currentTarget.files?.[0];
           e.currentTarget.value = '';
           if (!selected) return;
-          setFile(undefined);
           if (!BANNER_FILE_TYPES.includes(selected.type) || selected.size === 0) {
             setError('Choose a JPEG, PNG, or WebP image.');
-          } else if (selected.size > 2_000_000) {
+          } else if (selected.size > BANNER_FILE_LIMIT) {
             setError('Choose a banner under 2 MB.');
           } else {
             setError('');
-            setFile(selected);
+            setEditor({ source: selected, newSelection: true });
           }
         }}
       />
-      {file && <span className="small">{file.name}</span>}
       {message && <p id={`${id}-error`} className="err" role="alert">{message}</p>}
       <div className="row">
-        {file ? (
-          <button className="btn btn-sm" type="button" disabled={disabled} onClick={() => { setFile(undefined); setError(''); }}>
-            Discard selection
+        {preview && (
+          <button className="btn btn-sm" type="button" disabled={disabled} onClick={() => setEditor({ source: preview, newSelection: false })}>
+            Edit banner
           </button>
-        ) : event?.bannerVersion ? (
-          <button className="btn btn-sm" type="button" disabled={disabled} onClick={removeBanner}>
-            {remove.isPending ? 'Removing…' : 'Remove banner'}
+        )}
+        {(preview || (hasSavedBanner && change === undefined)) && (
+          <button className="btn btn-sm" type="button" disabled={disabled} onClick={() => updateBanner(hasSavedBanner ? null : undefined)}>
+            Remove image
           </button>
-        ) : null}
+        )}
+        {hasSavedBanner && change !== undefined && (
+          <button className="btn btn-sm" type="button" disabled={disabled} onClick={() => updateBanner(undefined)}>
+            Undo Change
+          </button>
+        )}
       </div>
+      {editor && (
+        <BannerEditor
+          {...editor}
+          onApply={file => {
+            updateBanner(file);
+            setEditor(undefined);
+          }}
+          onCancel={() => setEditor(undefined)}
+        />
+      )}
     </div>
   );
 }
@@ -212,10 +222,9 @@ function FormBody({ event, today, mode = 'event' }: { event?: OrganizerEventDTO;
   const toast = useToast();
   const places = usePlaces();
   const save = useSaveEvent(event?.id);
-  const removeBanner = useRemoveEventBanner(event?.id);
   const addTip = useAddTip();
   const tip = mode === 'tip';
-  const pending = save.isPending || addTip.isPending || removeBanner.isPending;
+  const pending = save.isPending || addTip.isPending;
   const placeOptions = useMemo(
     () =>
       [...(places.data ?? [])]
@@ -228,7 +237,7 @@ function FormBody({ event, today, mode = 'event' }: { event?: OrganizerEventDTO;
   const id = (name: string) => `${ids}-${name}`;
   const [f, setF] = useState<FormState>(() => initialState(event, me?.organizations[0]?.id ?? '', today));
   const [errors, setErrors] = useState<Errors>({});
-  const [banner, setBanner] = useState<File>();
+  const [bannerChange, setBannerChange] = useState<File | null>();
   const [inlineFiles, setInlineFiles] = useState<Record<string, File>>({});
   const set = <K extends keyof FormState>(k: K, v: FormState[K]) => setF(prev => ({ ...prev, [k]: v }));
 
@@ -286,6 +295,7 @@ function FormBody({ event, today, mode = 'event' }: { event?: OrganizerEventDTO;
     };
     // Keep removed files available for undo, but send only images still in the editor.
     const descriptionImages = Object.entries(inlineFiles).filter(([id]) => input.descriptionHtml?.includes(`data-image-id="${id}"`));
+    const banner = bannerChange ?? undefined;
     setErrors({});
     const onError = (err: Error) => {
       if (err instanceof ApiError && banner && ['invalid_banner', 'payload_too_large'].includes(err.code)) {
@@ -306,7 +316,7 @@ function FormBody({ event, today, mode = 'event' }: { event?: OrganizerEventDTO;
       });
       return;
     }
-    save.mutate({ input, banner, descriptionImages }, {
+    save.mutate({ input, banner, descriptionImages, removeBanner: bannerChange === null }, {
       onSuccess: saved => {
         toast(saved.status === 'in_review' ? `${saved.title} sent for review` : `${saved.title} saved as a draft`);
         navigate('/organize');
@@ -337,12 +347,11 @@ function FormBody({ event, today, mode = 'event' }: { event?: OrganizerEventDTO;
 
       <BannerField
         event={event}
-        remove={removeBanner}
         disabled={pending}
-        file={banner}
+        change={bannerChange}
         formError={errors.banner}
-        setFile={file => {
-          setBanner(file);
+        setChange={change => {
+          setBannerChange(change);
           setErrors(previous => previous.banner ? { ...previous, banner: undefined } : previous);
         }}
       />
