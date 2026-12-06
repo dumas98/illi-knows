@@ -1,6 +1,6 @@
 import type { Types } from 'mongoose';
 import { z } from 'zod';
-import { CATEGORIES, REMINDERS } from '@illi-knows/shared';
+import { CATEGORIES, EVENT_LOCATION_TYPES, REMINDERS } from '@illi-knows/shared';
 import { HttpError } from '../lib/errors.js';
 import { campusTime, type DateParts } from '../lib/time.js';
 import { objectId } from '../lib/validate.js';
@@ -21,6 +21,8 @@ export const EventBody = z
     placeKey: z.string().trim().toLowerCase().max(80).nullable().default(null),
     locationDetail: z.string().trim().max(120, 'Keep the room or spot under 120 characters.').default(''),
     locationText: z.string().trim().max(200, 'Keep the location under 200 characters.').default(''),
+    locationType: z.enum(EVENT_LOCATION_TYPES).optional(),
+    zoomUrl: z.string().trim().max(2048, 'Keep the Zoom link under 2,048 characters.').optional(),
     organizationId: objectId.nullable().default(null),
     isFree: z.boolean().default(true),
     priceDollars: z.number().min(0).max(10_000).nullable().default(null),
@@ -45,6 +47,15 @@ export function fieldError(field: keyof EventBody | 'hostName', message: string)
   return new HttpError(400, 'invalid_request', message, { [field]: [message] });
 }
 
+function parseZoomUrl(value: string): string {
+  const url = URL.parse(value);
+  const zoomHost = url && ['zoom.us', 'zoom.com', 'zoomgov.com'].some(domain => url.hostname === domain || url.hostname.endsWith('.' + domain));
+  if (!url || url.protocol !== 'https:' || !zoomHost || url.username || url.password) {
+    throw fieldError('zoomUrl', 'Enter a valid HTTPS Zoom link.');
+  }
+  return value;
+}
+
 /** Turns the form into the fields stored on the event. */
 export async function toFields(user: UserDoc, body: FormBody, now: Date, opts: { hostName?: string } = {}) {
   const [year, month, day] = body.date.split('-').map(Number) as [number, number, number];
@@ -58,12 +69,22 @@ export async function toFields(user: UserDoc, body: FormBody, now: Date, opts: {
   if (Number.isNaN(startsAt.getTime())) throw fieldError('date', 'Pick a date.');
   if (body.submit && startsAt <= now) throw fieldError('date', 'Pick a date and time in the future.');
 
+  const kind = body.locationType;
+  const address = kind === 'off_campus' ? body.locationText : '';
+  const zoomUrl = kind === 'online' && body.zoomUrl ? parseZoomUrl(body.zoomUrl) : undefined;
   let place: { _id: Types.ObjectId; name: string } | null = null;
-  if (body.placeKey) {
+  if (body.placeKey && (kind === 'on_campus' || !kind)) {
     place = await Place.findOne({ key: body.placeKey }).select('name').lean();
-    if (!place) throw fieldError('placeKey', 'Pick a place from the list, or choose "Not on the campus map".');
+    if (!place) throw fieldError('placeKey', 'Pick a campus place from the list.');
   }
-  const text = place ? (body.locationDetail ? `${place.name}, ${body.locationDetail}` : place.name) : body.locationText;
+  if (body.submit) {
+    if (kind === 'on_campus' && !place) throw fieldError('placeKey', 'Pick a campus place from the list.');
+    if (kind === 'off_campus' && !address) throw fieldError('locationText', 'Enter the street address.');
+    if (kind === 'online' && !zoomUrl) throw fieldError('zoomUrl', 'Enter the Zoom link.');
+  }
+  let text = !kind ? body.locationText : address;
+  if (place) text = body.locationDetail ? `${place.name}, ${body.locationDetail}` : place.name;
+  if (zoomUrl) text = 'Online';
 
   let host: { organization?: Types.ObjectId; name: string } = { name: opts.hostName ?? user.name };
   if (body.organizationId) {
@@ -80,7 +101,7 @@ export async function toFields(user: UserDoc, body: FormBody, now: Date, opts: {
     category: body.category,
     startsAt,
     endsAt,
-    location: { place: place?._id, detail: place ? body.locationDetail || undefined : undefined, text: text || undefined },
+    location: { kind, place: place?._id, detail: place ? body.locationDetail || undefined : undefined, text: text || undefined, zoomUrl },
     host,
     price: body.isFree
       ? { isFree: true }

@@ -177,12 +177,12 @@ describe('Word-of-mouth tips', () => {
     expect(screen.getByText('Enter who is hosting it.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Save draft' })).toBeNull();
     fireEvent.change(screen.getByLabelText('Hosted by'), { target: { value: 'Lantern Society' } });
-    fireEvent.click(screen.getByLabelText('Not on the campus map'));
-    fireEvent.change(screen.getByLabelText('Location'), { target: { value: 'Behind the Union' } });
+    fireEvent.change(screen.getByLabelText('Location type'), { target: { value: 'off_campus' } });
+    fireEvent.change(screen.getByLabelText('Street address'), { target: { value: '123 E Green St' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add to review queue' }));
     await waitFor(() => expect(calls).toHaveLength(1));
     expect(calls[0]!.url).toBe('/api/review/tips');
-    expect(calls[0]!.body).toMatchObject({ title: 'Lantern walk', hostName: 'Lantern Society', placeKey: null, locationText: 'Behind the Union' });
+    expect(calls[0]!.body).toMatchObject({ title: 'Lantern walk', hostName: 'Lantern Society', placeKey: null, locationType: 'off_campus', locationText: '123 E Green St' });
     expect(calls[0]!.body).not.toHaveProperty('organizationId');
     expect(calls[0]!.body).not.toHaveProperty('submit');
   });

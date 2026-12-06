@@ -2,6 +2,7 @@ import type { Types } from 'mongoose';
 import type {
   Category,
   EventDetailDTO,
+  EventLocationType,
   EventStatus,
   EventSummaryDTO,
   PlaceDTO,
@@ -26,7 +27,13 @@ export interface LeanEvent {
   category: string;
   startsAt: Date;
   endsAt: Date;
-  location?: { place?: LeanPlaceRef | Types.ObjectId | null; detail?: string | null; text?: string | null } | null;
+  location?: {
+    kind?: string | null;
+    place?: LeanPlaceRef | Types.ObjectId | null;
+    detail?: string | null;
+    text?: string | null;
+    zoomUrl?: string | null;
+  } | null;
   host: { name: string; organization?: Types.ObjectId | null };
   createdBy?: Types.ObjectId | null;
   price?: { isFree?: boolean | null; amountCents?: number | null; note?: string | null } | null;
@@ -83,6 +90,7 @@ export function toEventSummary(e: LeanEvent, viewer: ViewerRsvpDTO | null = null
     place,
     locationText: e.location?.text ?? place?.name ?? '',
     locationDetail: e.location?.detail ?? null,
+    ...(e.location?.kind ? { locationType: e.location.kind as EventLocationType } : {}),
     host: { name: e.host.name, organizationId: e.host.organization ? String(e.host.organization) : null },
     price: {
       isFree: e.price?.isFree ?? true,
@@ -97,8 +105,10 @@ export function toEventSummary(e: LeanEvent, viewer: ViewerRsvpDTO | null = null
 }
 
 export function toEventDetail(e: LeanEvent, viewer: ViewerRsvpDTO | null = null, viewerIsOrganizer = false): EventDetailDTO {
+  const zoomUrl = e.status === 'published' && viewer?.going && e.location?.kind === 'online' ? e.location.zoomUrl : undefined;
   return {
     ...toEventSummary(e, viewer),
+    ...(zoomUrl ? { zoomUrl } : {}),
     description: e.description ?? '',
     status: e.status as EventStatus,
     publishedAt: e.publishedAt ? e.publishedAt.toISOString() : null,

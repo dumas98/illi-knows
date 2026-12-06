@@ -220,6 +220,8 @@ export function EventPage() {
 
   const e = event.data;
   const site = locationSite(e);
+  const online = e.locationType === 'online';
+  const zoomUrl = online && e.viewer?.going ? e.zoomUrl : undefined;
   const copyLink = () => {
     const done = () => toast('Link copied');
     if (navigator.clipboard) navigator.clipboard.writeText(window.location.href).then(done, done);
@@ -289,30 +291,41 @@ export function EventPage() {
             <p>{e.description || 'The host has not added a description yet.'}</p>
           </section>
           <Attendees event={e} />
-          <section style={{ gap: 12 }}>
-            <h2>Where it is</h2>
-            {e.place ? (
-              <>
-                <CampusMap places={places.data ?? []} events={[e]} showPopup={false} aspect={16 / 9} minWidth={130} />
-                <p className="maphint">{e.locationText}</p>
-              </>
-            ) : (
-              <p className="muted">
-                {site && e.source.url ? (
-                  <>
-                    {site} shows this location only to signed-in students.{' '}
-                    <a href={e.source.url} target="_blank" rel="noopener noreferrer">
-                      See it on {site}
-                    </a>
-                  </>
-                ) : (
-                  <>This event isn&apos;t on the map yet. {e.locationText || 'The host has not shared a location.'}</>
-                )}
-              </p>
-            )}
-          </section>
+          {!online && (
+            <section style={{ gap: 12 }}>
+              <h2>Where it is</h2>
+              {e.place ? (
+                <>
+                  <CampusMap places={places.data ?? []} events={[e]} showPopup={false} aspect={16 / 9} minWidth={130} />
+                  <p className="maphint">{e.locationText}</p>
+                </>
+              ) : e.locationType === 'off_campus' && e.locationText ? (
+                <p>{e.locationText}</p>
+              ) : (
+                <p className="muted">
+                  {site && e.source.url ? (
+                    <>
+                      {site} shows this location only to signed-in students.{' '}
+                      <a href={e.source.url} target="_blank" rel="noopener noreferrer">
+                        See it on {site}
+                      </a>
+                    </>
+                  ) : (
+                    <>This event isn&apos;t on the map yet. {e.locationText || 'The host has not shared a location.'}</>
+                  )}
+                </p>
+              )}
+            </section>
+          )}
         </div>
         <aside className="panel ev-side">
+          {zoomUrl ? (
+            <a className="btn btn-primary" href={zoomUrl} target="_blank" rel="noopener noreferrer">
+              Join on Zoom
+            </a>
+          ) : online && e.status === 'published' && !e.viewer?.going && Date.parse(e.endsAt) >= now ? (
+            <p className="hint">RSVP to get the Zoom link.</p>
+          ) : null}
           <div className="fact">
             {ICONS.cal}
             <span>

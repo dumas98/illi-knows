@@ -1,6 +1,6 @@
 import { useId, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { CATEGORIES, CATEGORY_HINTS, CATEGORY_LABELS, type Category, type PlaceKind, type EventInput, type OrganizerEventDTO, type PlaceDTO, type TipInput } from '@illi-knows/shared';
+import { CATEGORIES, CATEGORY_HINTS, CATEGORY_LABELS, type Category, type PlaceKind, type EventInput, type EventLocationType, type OrganizerEventDTO, type PlaceDTO, type TipInput } from '@illi-knows/shared';
 import { useAuth } from '../auth/context';
 import { ApiError } from '../lib/api';
 import { campusMinutes, dayKey } from '../lib/format';
@@ -18,9 +18,10 @@ interface FormState {
   startTime: string;
   endTime: string;
   placeName: string;
-  offMap: boolean;
+  locationType: EventLocationType;
   locationDetail: string;
   locationText: string;
+  zoomUrl: string;
   organizationId: string;
   hostName: string;
   checkIn: boolean;
@@ -60,9 +61,10 @@ function initialState(e: OrganizerEventDTO | undefined, defaultOrg: string, toda
       startTime: '19:00',
       endTime: '21:00',
       placeName: '',
-      offMap: false,
+      locationType: 'on_campus',
       locationDetail: '',
       locationText: '',
+      zoomUrl: '',
       organizationId: defaultOrg,
       hostName: '',
       checkIn: false,
@@ -80,9 +82,10 @@ function initialState(e: OrganizerEventDTO | undefined, defaultOrg: string, toda
     startTime: hhmm(e.startsAt),
     endTime: hhmm(e.endsAt),
     placeName: e.place?.name ?? '',
-    offMap: !e.place && !!e.locationText,
+    locationType: e.locationType ?? (!e.place && e.locationText ? 'off_campus' : 'on_campus'),
     locationDetail: e.place ? (e.locationDetail ?? '') : '',
-    locationText: e.place ? '' : e.locationText,
+    locationText: e.place || e.locationType === 'online' ? '' : e.locationText,
+    zoomUrl: e.zoomUrl ?? '',
     organizationId: e.host.organizationId ?? '',
     hostName: e.host.name,
     checkIn: e.checkInEnabled,
@@ -152,8 +155,20 @@ function FormBody({ event, today, mode = 'event' }: { event?: OrganizerEventDTO;
     if (!f.title.trim()) local.title = 'Enter an event name.';
     if (tip && !f.hostName.trim()) local.hostName = 'Enter who is hosting it.';
     if (!f.date) local.date = 'Pick a date.';
-    const place = f.offMap ? undefined : findPlace(places.data ?? [], f.placeName);
-    if (!f.offMap && f.placeName.trim() && !place) local.placeKey = 'Pick a place from the list, or tick "Not on the campus map".';
+    const onCampus = f.locationType === 'on_campus';
+    const offCampus = f.locationType === 'off_campus';
+    const online = f.locationType === 'online';
+    const placeKey = onCampus
+      ? findPlace(places.data ?? [], f.placeName)?.key ?? (event?.place?.name === f.placeName ? event.place.key : null)
+      : null;
+    // An existing listing with no location can still be edited without supplying one.
+    const legacyMissing = event && !event.locationType && !event.place && !event.locationText
+      && onCampus && !f.placeName.trim() && !f.locationDetail.trim();
+    if (onCampus && !placeKey && (f.placeName.trim() || (sendForReview && !legacyMissing))) {
+      local.placeKey = 'Pick a place from the list.';
+    }
+    if (sendForReview && offCampus && !f.locationText.trim()) local.locationText = 'Enter the street address.';
+    if (sendForReview && online && !f.zoomUrl.trim()) local.zoomUrl = 'Enter the Zoom link.';
     if (!f.isFree && !(Number(f.price) > 0)) local.priceDollars = 'Enter a price, or mark the event as free.';
     if (Object.keys(local).length) {
       setErrors(local);
@@ -166,9 +181,11 @@ function FormBody({ event, today, mode = 'event' }: { event?: OrganizerEventDTO;
       date: f.date,
       startTime: f.startTime,
       endTime: f.endTime,
-      placeKey: place?.key ?? null,
-      locationDetail: place ? f.locationDetail : '',
-      locationText: f.offMap ? f.locationText : '',
+      placeKey,
+      locationDetail: placeKey ? f.locationDetail : '',
+      locationText: offCampus ? f.locationText : '',
+      ...(legacyMissing ? {} : { locationType: f.locationType }),
+      ...(online ? { zoomUrl: f.zoomUrl } : {}),
       organizationId: f.organizationId || null,
       isFree: f.isFree,
       priceDollars: f.isFree ? null : Number(f.price),
@@ -297,30 +314,58 @@ function FormBody({ event, today, mode = 'event' }: { event?: OrganizerEventDTO;
         </Field>
       </div>
 
-      {f.offMap ? (
-        <Field id={id('loctext')} label="Location" error={errors.locationText} hint="Shown as written. The event won't have a pin on the map.">
+      <Field id={id('locationType')} label="Location type">
+        <select
+          id={id('locationType')}
+          value={f.locationType}
+          onChange={e => {
+            set('locationType', e.target.value as EventLocationType);
+            setErrors(previous => ({ ...previous, placeKey: undefined, locationDetail: undefined, locationText: undefined, zoomUrl: undefined }));
+          }}
+        >
+          <option value="on_campus">On campus</option>
+          <option value="off_campus">Off campus</option>
+          <option value="online">Online</option>
+        </select>
+      </Field>
+      {f.locationType === 'off_campus' ? (
+        <Field id={id('locationText')} label="Street address" error={errors.locationText}>
           <input
-            id={id('loctext')}
+            id={id('locationText')}
             type="text"
             value={f.locationText}
             maxLength={200}
-            placeholder="Green Street co-op, basement"
-            aria-describedby={describedBy('locationText', true)}
+            placeholder="123 E Green St, Champaign, IL"
+            aria-invalid={!!errors.locationText}
+            aria-describedby={describedBy('locationText')}
             onChange={e => set('locationText', e.target.value)}
+          />
+        </Field>
+      ) : f.locationType === 'online' ? (
+        <Field id={id('zoomUrl')} label="Zoom link" error={errors.zoomUrl}>
+          <input
+            id={id('zoomUrl')}
+            type="url"
+            value={f.zoomUrl}
+            maxLength={2048}
+            placeholder="https://illinois.zoom.us/j/…"
+            aria-invalid={!!errors.zoomUrl}
+            aria-describedby={describedBy('zoomUrl')}
+            onChange={e => set('zoomUrl', e.target.value)}
           />
         </Field>
       ) : (
         <div className="two">
-          <Field id={id('place')} label="Campus place" error={errors.placeKey} hint="Start typing a building, hall, or quad.">
+          <Field id={id('placeKey')} label="Campus place" error={errors.placeKey} hint="Start typing a building, hall, or quad.">
             <Combobox
-              id={id('place')}
+              id={id('placeKey')}
               value={f.placeName}
               options={placeOptions}
               placeholder="Illini Union"
               invalid={!!errors.placeKey}
               describedBy={describedBy('placeKey', true)}
               onChange={v => set('placeName', v)}
-              empty={'No campus place matches. Tick "Not on the campus map" to type your own.'}
+              empty="No campus place matches."
             />
           </Field>
           <Field id={id('detail')} label="Room or spot (optional)" error={errors.locationDetail}>
@@ -328,9 +373,6 @@ function FormBody({ event, today, mode = 'event' }: { event?: OrganizerEventDTO;
           </Field>
         </div>
       )}
-      <label className="check">
-        <input type="checkbox" checked={f.offMap} onChange={e => set('offMap', e.target.checked)} /> Not on the campus map
-      </label>
 
       <Field id={id('desc')} label="Description" error={errors.description}>
         <textarea

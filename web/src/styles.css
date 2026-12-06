@@ -77,7 +77,7 @@ section { display: flex; flex-direction: column; gap: 18px; }
 
 .field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
 .field label, .label { font-size: 14px; font-weight: 700; color: var(--blue); }
-input[type='text'], input[type='search'], input[type='email'], input[type='password'] { background: var(--white); border: 1px solid var(--line-2); border-radius: 10px; padding: 9px 12px; min-height: 42px; width: 100%; color: var(--blue); }
+input[type='text'], input[type='search'], input[type='email'], input[type='password'], input[type='url'] { background: var(--white); border: 1px solid var(--line-2); border-radius: 10px; padding: 9px 12px; min-height: 42px; width: 100%; color: var(--blue); }
 input:focus { border-color: var(--blue); outline: 0; box-shadow: 0 0 0 3px var(--orange); }
 .topsearch input:focus { box-shadow: none; }
 ::placeholder { color: var(--storm); opacity: 1; }

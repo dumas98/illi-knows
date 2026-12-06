@@ -1,5 +1,5 @@
 import { Schema, model, type HydratedDocumentFromSchema, type InferSchemaType } from 'mongoose';
-import { CATEGORIES, EVENT_STATUSES, FLAG_CODES, REVIEW_DECISIONS, SOURCE_KINDS } from '@illi-knows/shared';
+import { CATEGORIES, EVENT_LOCATION_TYPES, EVENT_STATUSES, FLAG_CODES, REVIEW_DECISIONS, SOURCE_KINDS } from '@illi-knows/shared';
 
 const FlagSchema = new Schema(
   {
@@ -37,9 +37,11 @@ const EventSchema = new Schema(
       }
     },
     location: {
+      kind: { type: String, enum: EVENT_LOCATION_TYPES },
       place: { type: Schema.Types.ObjectId, ref: 'Place' },
       detail: { type: String, trim: true, maxlength: 120 },
-      text: { type: String, trim: true, maxlength: 200 }
+      text: { type: String, trim: true, maxlength: 200 },
+      zoomUrl: { type: String, trim: true, maxlength: 2048 }
     },
     host: {
       organization: { type: Schema.Types.ObjectId, ref: 'Organization' },

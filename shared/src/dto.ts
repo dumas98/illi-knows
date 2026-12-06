@@ -33,6 +33,9 @@ export interface ViewerRsvpDTO {
   checkedIn: boolean;
 }
 
+export const EVENT_LOCATION_TYPES = ['on_campus', 'off_campus', 'online'] as const;
+export type EventLocationType = (typeof EVENT_LOCATION_TYPES)[number];
+
 export interface EventSummaryDTO {
   id: string;
   title: string;
@@ -42,6 +45,7 @@ export interface EventSummaryDTO {
   place: PlaceRefDTO | null;
   locationText: string;
   locationDetail: string | null;
+  locationType?: EventLocationType;
   host: { name: string; organizationId: string | null };
   price: { isFree: boolean; amountCents: number | null; note: string | null };
   /** Food is served (free to attendees). A tag that works with any category. */
@@ -53,6 +57,8 @@ export interface EventSummaryDTO {
 }
 
 export interface EventDetailDTO extends EventSummaryDTO {
+  /** Available to attendees with an active RSVP. */
+  zoomUrl?: string;
   description: string;
   status: EventStatus;
   publishedAt: string | null;
@@ -132,6 +138,8 @@ export interface EventInput {
   locationDetail: string;
   /** Free-text location, used when placeKey is null. */
   locationText: string;
+  locationType?: EventLocationType;
+  zoomUrl?: string;
   /** Host organization, or null to host as yourself. */
   organizationId: string | null;
   isFree: boolean;
@@ -146,6 +154,7 @@ export interface EventInput {
 }
 
 export interface OrganizerEventDTO extends EventSummaryDTO {
+  zoomUrl?: string;
   status: EventStatus;
   description: string;
   /** The event has ended. */
