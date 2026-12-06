@@ -22,6 +22,7 @@ interface LeanPlaceRef {
 
 export interface LeanEvent {
   _id: Types.ObjectId;
+  banner?: { version?: string | null } | null;
   title: string;
   description?: string | null;
   category: string;
@@ -108,6 +109,7 @@ export function toEventDetail(e: LeanEvent, viewer: ViewerRsvpDTO | null = null,
   const zoomUrl = e.status === 'published' && viewer?.going && e.location?.kind === 'online' ? e.location.zoomUrl : undefined;
   return {
     ...toEventSummary(e, viewer),
+    ...(e.banner?.version ? { bannerVersion: e.banner.version } : {}),
     ...(zoomUrl ? { zoomUrl } : {}),
     description: e.description ?? '',
     status: e.status as EventStatus,

@@ -5,7 +5,7 @@ import { useAuth } from '../auth/context';
 import { CampusMap } from '../components/CampusMap';
 import { API_URL, ApiError } from '../lib/api';
 import { catClass, fmtLongDay, fmtMonth, fmtDayNum, fmtPrice, fmtTime, initials, locationSite, whereText } from '../lib/format';
-import { useAttendees, useEvent, usePlaces, useRsvp } from '../queries';
+import { useAttendees, useEvent, useEventBanner, useImageSource, usePlaces, useRsvp } from '../queries';
 import { useToast } from '../toast-context';
 import { usePageTitle } from '../lib/usePageTitle';
 import { Select } from '../components/Menu';
@@ -224,6 +224,8 @@ export function RsvpPanel({ event }: { event: EventDetailDTO }) {
 export function EventPage() {
   const { id } = useParams();
   const event = useEvent(id);
+  const banner = useEventBanner(id, event.data?.bannerVersion);
+  const bannerRef = useImageSource(banner.data);
   usePageTitle(event.data?.title ?? (event.isError ? 'Event not found' : 'Event'));
   const places = usePlaces();
   const [now] = useState(() => Date.now());
@@ -304,7 +306,8 @@ export function EventPage() {
       </section>
       <div className="ev-layout">
         <div className="stack" style={{ gap: 32 }}>
-          <div className={`art wide ${catClass(e.category)}`}>
+          <div className={`art wide ${banner.data ? 'has-banner' : catClass(e.category)}`}>
+            {banner.data && <img className="event-banner" ref={bannerRef} alt="" />}
             <span className="catchip">{categoryLabel(e.category)}</span>
             <span className="badge" aria-hidden="true">
               <b>{fmtMonth(e.startsAt)}</b>

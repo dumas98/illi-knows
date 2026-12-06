@@ -23,6 +23,11 @@ const ReviewEntrySchema = new Schema(
 const EventSchema = new Schema(
   {
     title: { type: String, required: true, trim: true, maxlength: 120 },
+    banner: {
+      version: { type: String },
+      mediaType: { type: String, enum: ['image/webp'] },
+      data: { type: Buffer, select: false }
+    },
     description: { type: String, trim: true, maxlength: 5000, default: '' },
     category: { type: String, enum: CATEGORIES, required: true },
     startsAt: { type: Date, required: true },

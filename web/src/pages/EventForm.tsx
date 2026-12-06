@@ -4,7 +4,7 @@ import { CATEGORIES, CATEGORY_HINTS, CATEGORY_LABELS, type Category, type PlaceK
 import { useAuth } from '../auth/context';
 import { ApiError } from '../lib/api';
 import { campusMinutes, dayKey } from '../lib/format';
-import { useAddTip, useOrganizerEvent, usePlaces, useSaveEvent } from '../queries';
+import { useAddTip, useEventBanner, useImageSource, useOrganizerEvent, usePlaces, useRemoveEventBanner, useSaveEvent } from '../queries';
 import { useToast } from '../toast-context';
 import { usePageTitle } from '../lib/usePageTitle';
 import { SignInToOrganize, StatusPill } from './Organize';
@@ -44,7 +44,7 @@ const PLACE_KIND_LABELS: Record<PlaceKind, string> = {
 
 const KIND_ORDER: PlaceKind[] = ['venue', 'library', 'recreation', 'quad', 'green', 'field', 'building', 'residence'];
 
-type Errors = Partial<Record<keyof EventInput | 'hostName' | 'form', string>>;
+type Errors = Partial<Record<keyof EventInput | 'hostName' | 'banner' | 'form', string>>;
 
 const hhmm = (iso: string) => {
   const m = campusMinutes(iso);
@@ -120,6 +120,88 @@ function Field({ id, label, error, hint, children }: { id: string; label: string
   );
 }
 
+const BANNER_FILE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+
+function BannerField({ event, remove, disabled, file, setFile, formError }: {
+  event?: OrganizerEventDTO;
+  remove: ReturnType<typeof useRemoveEventBanner>;
+  disabled: boolean;
+  file?: File;
+  setFile: (file: File | undefined) => void;
+  formError?: string;
+}) {
+  const id = useId();
+  const toast = useToast();
+  const stored = useEventBanner(event?.id, event?.bannerVersion);
+  const [error, setError] = useState('');
+  const preview = file ?? stored.data;
+  const imageRef = useImageSource(preview);
+  const message = error || formError;
+
+  const removeBanner = () => {
+    setError('');
+    remove.mutate(undefined, {
+      onSuccess: updated => {
+        setFile(undefined);
+        toast(event?.status === 'published' && updated.status === 'in_review' ? 'Banner removed. Event sent for review.' : 'Banner removed');
+      },
+      onError: err => setError(err.message)
+    });
+  };
+
+  return (
+    <div className="field">
+      <label htmlFor={id}>Banner image</label>
+      <p id={`${id}-hint`} className="small muted">
+        JPEG, PNG, or WebP up to 2 MB. A wide image works best. The banner is saved with the event.
+      </p>
+      {preview ? (
+        <img className="event-banner banner-preview" ref={imageRef} alt={file ? 'Selected banner preview' : 'Current event banner'} />
+      ) : event?.bannerVersion && stored.isPending ? (
+        <p className="small muted" role="status">Loading current banner…</p>
+      ) : event?.bannerVersion && stored.isError ? (
+        <p className="small muted">Couldn&apos;t load the current banner.</p>
+      ) : null}
+      <input
+        id={id}
+        type="file"
+        className="banner-picker"
+        accept={BANNER_FILE_TYPES.join(',')}
+        disabled={disabled}
+        aria-invalid={!!message}
+        aria-describedby={message ? `${id}-hint ${id}-error` : `${id}-hint`}
+        onChange={e => {
+          const selected = e.currentTarget.files?.[0];
+          e.currentTarget.value = '';
+          if (!selected) return;
+          setFile(undefined);
+          if (!BANNER_FILE_TYPES.includes(selected.type) || selected.size === 0) {
+            setError('Choose a JPEG, PNG, or WebP image.');
+          } else if (selected.size > 2_000_000) {
+            setError('Choose a banner under 2 MB.');
+          } else {
+            setError('');
+            setFile(selected);
+          }
+        }}
+      />
+      {file && <span className="small">{file.name}</span>}
+      {message && <p id={`${id}-error`} className="err" role="alert">{message}</p>}
+      <div className="row">
+        {file ? (
+          <button className="btn btn-sm" type="button" disabled={disabled} onClick={() => { setFile(undefined); setError(''); }}>
+            Discard selection
+          </button>
+        ) : event?.bannerVersion ? (
+          <button className="btn btn-sm" type="button" disabled={disabled} onClick={removeBanner}>
+            {remove.isPending ? 'Removing…' : 'Remove banner'}
+          </button>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
 /** `tip` is the admin's word-of-mouth form: a typed host name, and it goes straight to the review queue. */
 function FormBody({ event, today, mode = 'event' }: { event?: OrganizerEventDTO; today: string; mode?: 'event' | 'tip' }) {
   const { me } = useAuth();
@@ -127,9 +209,10 @@ function FormBody({ event, today, mode = 'event' }: { event?: OrganizerEventDTO;
   const toast = useToast();
   const places = usePlaces();
   const save = useSaveEvent(event?.id);
+  const removeBanner = useRemoveEventBanner(event?.id);
   const addTip = useAddTip();
   const tip = mode === 'tip';
-  const pending = save.isPending || addTip.isPending;
+  const pending = save.isPending || addTip.isPending || removeBanner.isPending;
   const placeOptions = useMemo(
     () =>
       [...(places.data ?? [])]
@@ -142,6 +225,7 @@ function FormBody({ event, today, mode = 'event' }: { event?: OrganizerEventDTO;
   const id = (name: string) => `${ids}-${name}`;
   const [f, setF] = useState<FormState>(() => initialState(event, me?.organizations[0]?.id ?? '', today));
   const [errors, setErrors] = useState<Errors>({});
+  const [banner, setBanner] = useState<File>();
   const set = <K extends keyof FormState>(k: K, v: FormState[K]) => setF(prev => ({ ...prev, [k]: v }));
 
   const live = event?.status === 'published';
@@ -151,6 +235,7 @@ function FormBody({ event, today, mode = 'event' }: { event?: OrganizerEventDTO;
 
   const submit = (sendForReview: boolean) => (ev?: FormEvent) => {
     ev?.preventDefault();
+    if (pending) return;
     const local: Errors = {};
     if (!f.title.trim()) local.title = 'Enter an event name.';
     if (tip && !f.hostName.trim()) local.hostName = 'Enter who is hosting it.';
@@ -196,14 +281,16 @@ function FormBody({ event, today, mode = 'event' }: { event?: OrganizerEventDTO;
     };
     setErrors({});
     const onError = (err: Error) => {
-      if (err instanceof ApiError && Object.keys(err.fields).length) {
+      if (err instanceof ApiError && banner && ['invalid_banner', 'payload_too_large'].includes(err.code)) {
+        setErrors({ banner: err.message });
+      } else if (err instanceof ApiError && Object.keys(err.fields).length) {
         setErrors(Object.fromEntries(Object.entries(err.fields).map(([k, v]) => [k, v[0]])) as Errors);
       } else setErrors({ form: err.message || 'Something went wrong. Try again.' });
     };
     if (tip) {
       const { organizationId: _org, submit: _submit, checkIn: _checkIn, ...rest } = input;
       const tipInput: TipInput = { ...rest, hostName: f.hostName };
-      addTip.mutate(tipInput, {
+      addTip.mutate({ input: tipInput, banner }, {
         onSuccess: saved => {
           toast(`${saved.title} added to the review queue`);
           navigate('/review');
@@ -212,7 +299,7 @@ function FormBody({ event, today, mode = 'event' }: { event?: OrganizerEventDTO;
       });
       return;
     }
-    save.mutate(input, {
+    save.mutate({ input, banner }, {
       onSuccess: saved => {
         toast(saved.status === 'in_review' ? `${saved.title} sent for review` : `${saved.title} saved as a draft`);
         navigate('/organize');
@@ -240,6 +327,18 @@ function FormBody({ event, today, mode = 'event' }: { event?: OrganizerEventDTO;
             : 'This event is waiting for review. Saving keeps it in the queue with your changes.'}
         </div>
       )}
+
+      <BannerField
+        event={event}
+        remove={removeBanner}
+        disabled={pending}
+        file={banner}
+        formError={errors.banner}
+        setFile={file => {
+          setBanner(file);
+          setErrors(previous => previous.banner ? { ...previous, banner: undefined } : previous);
+        }}
+      />
 
       <Field id={id('title')} label="Event name" error={errors.title}>
         <input

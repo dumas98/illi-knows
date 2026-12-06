@@ -22,6 +22,7 @@ import { HttpError, notFound, unauthorized } from '../lib/errors.js';
 import { toOrganizerEvent, type LeanOrganizerEvent } from '../lib/organizerEvent.js';
 import { objectId, parse } from '../lib/validate.js';
 import { Event, Source, type UserDoc } from '../models/index.js';
+import { eventWithBanner, makeBanner, readEventUpload } from '../services/bannerImage.js';
 import { findDuplicate } from '../services/duplicates.js';
 import { TipBody, toFields } from '../services/eventInput.js';
 
@@ -281,9 +282,10 @@ export function reviewRouter(): Router {
   });
 
   /** A word-of-mouth tip typed in by an admin. It joins the queue like any other listing. */
-  router.post('/tips', async (req, res) => {
+  router.post('/tips', readEventUpload, async (req, res) => {
     const user = admin(res);
-    const body = parse(TipBody, req.body);
+    const { fields: input, image } = await eventWithBanner(req);
+    const body = parse(TipBody, input);
     const now = new Date();
     const { flags, ...fields } = await toFields(user, { ...body, submit: true }, now, { hostName: body.hostName });
     const duplicate = await findDuplicate({ title: fields.title, startsAt: fields.startsAt, place: fields.location.place });
@@ -291,6 +293,7 @@ export function reviewRouter(): Router {
       ...flags,
       ...(duplicate ? [{ code: 'possible_duplicate' as const, message: `Possible duplicate of ${duplicate.title}`, relatedEvent: duplicate.id }] : [])
     ];
+    const banner = image ? await makeBanner(Buffer.from(await image.arrayBuffer())) : undefined;
     const feed = await Source.findOneAndUpdate(
       { kind: 'word_of_mouth', name: 'Flyers and tips' },
       { $set: { mode: 'manual', active: true, lastRun: { at: now, newListings: 1 } } },
@@ -298,6 +301,7 @@ export function reviewRouter(): Router {
     );
     const created = await Event.create({
       ...fields,
+      ...(banner ? { banner } : {}),
       createdBy: user._id,
       source: { kind: 'word_of_mouth', feed: feed._id },
       status: 'in_review',

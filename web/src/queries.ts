@@ -1,3 +1,4 @@
+import { useCallback } from 'react';
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
   ApproveAllResultDTO,
@@ -24,7 +25,7 @@ import type {
   TipInput
 } from '@illi-knows/shared';
 import { useAuth } from './auth/context';
-import { api, query } from './lib/api';
+import { api, loadEventBanner, query, saveEventWithBanner } from './lib/api';
 
 export function usePlaces() {
   return useQuery({
@@ -92,6 +93,28 @@ export function useEvent(id: string | undefined) {
     enabled: !!id,
     retry: (count, err) => (err as { status?: number }).status !== 404 && count < 2
   });
+}
+
+export function useEventBanner(id: string | undefined, version: string | undefined) {
+  const { me } = useAuth();
+  return useQuery({
+    queryKey: ['event-banner', id, version, me?.id ?? null],
+    queryFn: ({ signal }) => loadEventBanner(id!, signal),
+    enabled: !!id && !!version,
+    retry: false
+  });
+}
+
+export function useImageSource(blob: Blob | undefined) {
+  return useCallback((img: HTMLImageElement | null) => {
+    if (!img || !blob) return;
+    const source = URL.createObjectURL(blob);
+    img.src = source;
+    return () => {
+      img.removeAttribute('src');
+      URL.revokeObjectURL(source);
+    };
+  }, [blob]);
 }
 
 export function useBasemap() {
@@ -183,9 +206,27 @@ function invalidateAfterOrganizerChange(qc: ReturnType<typeof useQueryClient>) {
 export function useSaveEvent(id?: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (input: EventInput) =>
-      api<OrganizerEventDTO>(id ? `/api/organizer/events/${id}` : '/api/organizer/events', { method: id ? 'PUT' : 'POST', body: input }),
+    mutationFn: ({ input, banner }: { input: EventInput; banner?: File }) => {
+      const path = id ? `/api/organizer/events/${id}` : '/api/organizer/events';
+      const method = id ? 'PUT' : 'POST';
+      if (banner) return saveEventWithBanner<OrganizerEventDTO>(path, method, input, banner);
+      return api<OrganizerEventDTO>(path, { method, body: input });
+    },
     onSuccess: () => invalidateAfterOrganizerChange(qc)
+  });
+}
+
+export function useRemoveEventBanner(id: string | undefined) {
+  const qc = useQueryClient();
+  const { me } = useAuth();
+  return useMutation({
+    mutationFn: () => api<OrganizerEventDTO>(`/api/organizer/events/${id}/banner`, { method: 'DELETE' }),
+    onSuccess: event => {
+      qc.setQueryData(['organizer', 'event', id, me?.id ?? null], event);
+      invalidateAfterOrganizerChange(qc);
+      void qc.invalidateQueries({ queryKey: ['review'] });
+      void qc.invalidateQueries({ queryKey: ['event-banner', id] });
+    }
   });
 }
 
@@ -265,7 +306,11 @@ export function useBulkReopen() {
 export function useAddTip() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (input: TipInput) => api<ReviewItemDTO>('/api/review/tips', { method: 'POST', body: input }),
+    mutationFn: ({ input, banner }: { input: TipInput; banner?: File }) => {
+      const path = '/api/review/tips';
+      if (banner) return saveEventWithBanner<ReviewItemDTO>(path, 'POST', input, banner);
+      return api<ReviewItemDTO>(path, { method: 'POST', body: input });
+    },
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['review'] })
   });
 }

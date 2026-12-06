@@ -57,6 +57,7 @@ export interface EventSummaryDTO {
 }
 
 export interface EventDetailDTO extends EventSummaryDTO {
+  bannerVersion?: string;
   /** Available to attendees with an active RSVP. */
   zoomUrl?: string;
   description: string;
@@ -155,6 +156,7 @@ export interface EventInput {
 }
 
 export interface OrganizerEventDTO extends EventSummaryDTO {
+  bannerVersion?: string;
   zoomUrl?: string;
   status: EventStatus;
   description: string;

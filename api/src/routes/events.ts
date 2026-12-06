@@ -65,11 +65,14 @@ async function viewerRsvps(user: UserDoc | undefined, eventIds: Types.ObjectId[]
   return new Map(rows.map(r => [String(r.event), r]));
 }
 
-export async function canManage(user: UserDoc | undefined, e: LeanEvent): Promise<boolean> {
+export async function canManage(user: UserDoc | undefined, e: {
+  createdBy?: Types.ObjectId | null;
+  host?: { organization?: Types.ObjectId | null } | null;
+}): Promise<boolean> {
   if (!user) return false;
   if (user.roles.includes('admin')) return true;
   if (e.createdBy && e.createdBy.equals(user._id)) return true;
-  if (!e.host.organization) return false;
+  if (!e.host?.organization) return false;
   return !!(await Organization.exists({ _id: e.host.organization, 'members.user': user._id }));
 }
 
@@ -145,6 +148,17 @@ export function eventsRouter({ webUrl }: { webUrl: string }): Router {
     if (e.status === 'published' && !organizer) await Event.updateOne({ _id: id }, { $inc: { 'stats.viewCount': 1 } });
     const rsvp = user ? await Rsvp.findOne({ user: user._id, event: id }).lean<LeanRsvp>() : null;
     res.json(toEventDetail(e, toViewer(rsvp), organizer));
+  });
+
+  router.get('/:id/banner', async (req, res) => {
+    const id = parse(objectId, req.params.id);
+    const e = await Event.findById(id).select('+banner.data');
+    if (!e?.banner?.data || (e.status !== 'published' && !(await canManage(currentUser(res), e)))) {
+      throw notFound('Banner not found.');
+    }
+    // A previously public image must stop being available when its event goes back to review.
+    res.set('Cache-Control', 'private, no-store');
+    res.type('image/webp').send(Buffer.from(e.banner.data));
   });
 
   router.post('/:id/checkin', requireUser, async (req, res) => {

@@ -1,4 +1,4 @@
-import { CAMPUS_EMAIL_DOMAIN, DEMO_HEADER, type ApiErrorBody } from '@illi-knows/shared';
+import { CAMPUS_EMAIL_DOMAIN, DEMO_HEADER, type ApiErrorBody, type EventInput, type OrganizerEventDTO, type TipInput } from '@illi-knows/shared';
 import { getDemoPersona } from './demo';
 import { auth } from './firebase';
 
@@ -31,18 +31,11 @@ async function authHeader(): Promise<Record<string, string>> {
   return { Authorization: `Bearer ${await user.getIdToken()}` };
 }
 
-export async function api<T>(path: string, init: { method?: string; body?: unknown; signal?: AbortSignal } = {}): Promise<T> {
-  const headers: Record<string, string> = { Accept: 'application/json', ...(await authHeader()) };
-  if (init.body !== undefined) headers['Content-Type'] = 'application/json';
-
+async function request(path: string, init: Omit<RequestInit, 'headers'> & { headers: Record<string, string> }): Promise<Response> {
+  const headers = { ...init.headers, ...(await authHeader()) };
   let res: Response;
   try {
-    res = await fetch(`${API_URL}${path}`, {
-      method: init.method ?? 'GET',
-      headers,
-      body: init.body === undefined ? undefined : JSON.stringify(init.body),
-      signal: init.signal
-    });
+    res = await fetch(`${API_URL}${path}`, { ...init, headers });
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') throw err;
     throw new ApiError(0, 'network', "Can't reach the server. Check your connection and try again.");
@@ -54,7 +47,37 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
     const fields = details && typeof details === 'object' && !Array.isArray(details) ? (details as Record<string, string[]>) : {};
     throw new ApiError(res.status, body?.error.code ?? 'http_error', body?.error.message ?? `Request failed (${res.status}).`, fields);
   }
+  return res;
+}
+
+export async function api<T>(path: string, init: { method?: string; body?: unknown; signal?: AbortSignal } = {}): Promise<T> {
+  const headers: Record<string, string> = { Accept: 'application/json' };
+  if (init.body !== undefined) headers['Content-Type'] = 'application/json';
+  const res = await request(path, {
+    method: init.method ?? 'GET',
+    headers,
+    body: init.body === undefined ? undefined : JSON.stringify(init.body),
+    signal: init.signal
+  });
   if (res.status === 204) return undefined as T;
+  return (await res.json()) as T;
+}
+
+export async function loadEventBanner(id: string, signal?: AbortSignal): Promise<Blob> {
+  const res = await request(`/api/events/${id}/banner`, { headers: { Accept: 'image/webp' }, signal });
+  return res.blob();
+}
+
+export async function saveEventWithBanner<T extends OrganizerEventDTO>(
+  path: string,
+  method: 'POST' | 'PUT',
+  input: EventInput | TipInput,
+  banner: File
+): Promise<T> {
+  const body = new FormData();
+  body.set('event', JSON.stringify(input));
+  body.set('banner', banner);
+  const res = await request(path, { method, headers: { Accept: 'application/json' }, body });
   return (await res.json()) as T;
 }
 
