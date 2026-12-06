@@ -73,6 +73,11 @@ export function Discover() {
     return () => window.clearTimeout(t);
   }, [draft, q, setParams]);
 
+  // Remember the search and filters so an event page can link back to them.
+  useEffect(() => {
+    sessionStorage.setItem('discoverSearch', params.toString());
+  }, [params]);
+
   const base: EventsQuery = { q: q || undefined, category, source, free: free || undefined, freeFood: food || undefined };
   const range = whenRange(when, today);
   const ranged: EventsQuery = range ? { ...base, from: iso(range.from), to: iso(range.to) } : base;

@@ -286,7 +286,8 @@ export function EventPage() {
         </nav>
       )}
       <section style={{ gap: 10 }}>
-        <Link to="/discover">Back to events</Link>
+        {/* Return to the last search and filters. */}
+        <Link to={`/discover?${sessionStorage.getItem('discoverSearch') ?? ''}`}>Back to events</Link>
         <p className="when">
           {fmtLongDay(e.startsAt)} · {fmtTime(e.startsAt)}
         </p>
