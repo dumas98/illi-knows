@@ -179,8 +179,9 @@ input:focus { border-color: var(--blue); outline: 0; box-shadow: 0 0 0 3px var(-
 
 .catgrid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; }
 @media (max-width: 820px) { .catgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.cattile { display: flex; flex-direction: column; background: var(--white); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; padding: 0; text-align: left; cursor: pointer; color: var(--blue); text-decoration: none; }
-.cattile:hover { border-color: var(--blue); }
+.cattile { display: flex; flex-direction: column; background: var(--white); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; padding: 0; text-align: left; cursor: pointer; color: var(--blue); text-decoration: none; transition: transform 0.2s ease, box-shadow 0.2s ease; }
+.cattile:hover { border-color: var(--blue); transform: translateY(-4px); box-shadow: 0 10px 22px rgba(19, 41, 75, 0.18); }
+@media (prefers-reduced-motion: reduce) { .cattile { transition: none; } .cattile:hover { transform: none; } }
 .cattile .art { aspect-ratio: 4 / 3; border-radius: 0; }
 .cattile > span:last-child { padding: 12px 14px 14px; }
 .cattile strong { font-family: var(--display); font-size: 16px; }
