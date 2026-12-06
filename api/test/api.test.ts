@@ -116,6 +116,20 @@ describe('GET /api/events', () => {
     expect(search.items.some(e => e.title.includes('pancake'))).toBe(true);
   });
 
+  it('finds events from the start of a word, in any case', async () => {
+    const partial = (await request(app).get('/api/events?q=PANC&limit=100')).body as Page<EventSummaryDTO>;
+    expect(partial.items.some(e => e.title.includes('pancake'))).toBe(true);
+
+    // The middle of a word doesn't count as a match.
+    const middle = (await request(app).get('/api/events?q=ancake&limit=100')).body as Page<EventSummaryDTO>;
+    expect(middle.items.some(e => e.title.includes('pancake'))).toBe(false);
+
+    // Regex characters are searched as plain text instead of breaking the query.
+    const symbols = await request(app).get('/api/events?q=(pan');
+    expect(symbols.status).toBe(200);
+    expect(symbols.body.items).toEqual([]);
+  });
+
   it('tells cards which events have a banner, without sending the image', async () => {
     const page = (await request(app).get('/api/events?limit=5')).body as Page<EventSummaryDTO>;
     const id = page.items[0]!.id;

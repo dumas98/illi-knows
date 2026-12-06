@@ -15,7 +15,6 @@ interface Marker {
   n: number;
   placeKey: string;
   anchor: Point;
-  slot: number;
 }
 
 interface Cluster {
@@ -37,7 +36,6 @@ interface Props {
 }
 
 const MIN_W = 50;
-const SLOT_PX = 30;
 /** Pins closer than this (in screen pixels) merge into one "N events" label, which needs about this much room. */
 const CLUSTER_PX = 62;
 const DEFAULT_CENTER = project([-88.2272, 40.1074]);
@@ -78,16 +76,12 @@ export function CampusMap({ places, events, selectedId = null, highlightId = nul
   const usable = useMemo(() => places.filter(p => Array.isArray(p.center) && p.center.length === 2), [places]);
   const placeByKey = useMemo(() => new Map(usable.map(p => [p.key, p])), [usable]);
 
+  // Pin each event on its building, so events in the same building group into one bubble there.
   const markers = useMemo(() => {
-    const slots = new Map<string, number>();
-    const counts = new Map<string, number>();
-    events.forEach(e => e.place && counts.set(e.place.key, (counts.get(e.place.key) ?? 0) + 1));
     return events.flatMap((event, i): Marker[] => {
       const place = event.place ? placeByKey.get(event.place.key) : undefined;
       if (!place) return [];
-      const used = slots.get(place.key) ?? 0;
-      slots.set(place.key, used + 1);
-      return [{ event, n: i + 1, placeKey: place.key, anchor: project(place.center), slot: used - ((counts.get(place.key) ?? 1) - 1) / 2 }];
+      return [{ event, n: i + 1, placeKey: place.key, anchor: project(place.center) }];
     });
   }, [events, placeByKey]);
 
@@ -196,9 +190,10 @@ export function CampusMap({ places, events, selectedId = null, highlightId = nul
   const clusters = useMemo(() => {
     const out: Cluster[] = [];
     for (const m of markers) {
-      const sx = (m.anchor[0] - view.x) / upp + m.slot * SLOT_PX;
+      const sx = (m.anchor[0] - view.x) / upp;
       const sy = (m.anchor[1] - view.y) / upp;
-      const near = out.find(c => Math.hypot(c.sx - sx, c.sy - sy) < CLUSTER_PX);
+      // Join this building's bubble first, then any bubble close enough to overlap.
+      const near = out.find(c => c.members.some(o => o.placeKey === m.placeKey)) ?? out.find(c => Math.hypot(c.sx - sx, c.sy - sy) < CLUSTER_PX);
       if (near) near.members.push(m);
       else out.push({ members: [m], sx, sy });
     }
@@ -235,6 +230,8 @@ export function CampusMap({ places, events, selectedId = null, highlightId = nul
   const selectedCluster = clusters.find(c => c.members.some(m => m.event.id === selectedId));
   const popupCluster = clusterOpen ? clusters.find(c => c.members.some(m => clusterOpen.includes(m.event.id))) : undefined;
   const popupAt = showPopup ? (popupCluster ?? selectedCluster) : undefined;
+  // Zooming can't pull apart events in the same building, so their popup lists all of them.
+  const oneBuilding = !!popupCluster && popupCluster.members.every(m => m.placeKey === popupCluster.members[0]!.placeKey);
   const pxHeight = pxWidth / aspect;
   // Open toward the side with more room.
   const popupBelow = !!popupAt && popupAt.sy < pxHeight / 2;
@@ -377,24 +374,26 @@ export function CampusMap({ places, events, selectedId = null, highlightId = nul
           </button>
           {popupCluster && (
             <span className="small strong">
-              {popupCluster.members.length} events{popupCluster.members.every(m => m.placeKey === popupCluster.members[0]!.placeKey) ? ' here' : ' nearby'}
+              {popupCluster.members.length} events{oneBuilding ? ' here' : ' nearby'}
             </span>
           )}
-          {(popupCluster ? popupCluster.members : popupAt.members.filter(m => m.event.id === selectedId)).slice(0, 6).map(m => (
+          {(popupCluster ? popupCluster.members : popupAt.members.filter(m => m.event.id === selectedId)).slice(0, oneBuilding ? undefined : 6).map(m => (
             <div key={m.event.id} className="mpop-item">
               <span className="when">
                 {m.n}. {fmtDay(m.event.startsAt)} · {fmtTime(m.event.startsAt)}
               </span>
               <strong>{m.event.title}</strong>
+              {/* Show the going count only once someone has RSVP'd. */}
               <span className="small muted">
-                {m.event.locationText} · {m.event.goingCount} going
+                {m.event.locationText}
+                {m.event.goingCount > 0 && ` · ${m.event.goingCount} going`}
               </span>
               <Link to={`/events/${m.event.id}`} className="small" style={{ fontWeight: 700 }}>
                 View event
               </Link>
             </div>
           ))}
-          {popupCluster && (popupCluster.members.length > 6 || popupCluster.members.some(m => m.placeKey !== popupCluster.members[0]!.placeKey)) && (
+          {popupCluster && !oneBuilding && (
             <button className="btn btn-sm" type="button" onClick={() => zoomTo(popupCluster)}>
               {popupCluster.members.length > 6 ? `Zoom in to see all ${popupCluster.members.length}` : 'Zoom in'}
             </button>

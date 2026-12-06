@@ -130,8 +130,9 @@ export function Home() {
                 <span>
                   <strong>{CATEGORY_LABELS[c]}</strong>
                   <br />
+                  {/* Show a dash while events load, like the hero counts. */}
                   <span>
-                    {n} upcoming {n === 1 ? 'event' : 'events'}
+                    {upcoming.data ? n : '–'} upcoming {n === 1 ? 'event' : 'events'}
                   </span>
                 </span>
               </button>

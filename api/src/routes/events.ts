@@ -111,7 +111,15 @@ export function eventsRouter({ webUrl }: { webUrl: string }): Router {
     if (q.source) filter['source.kind'] = q.source;
     if (q.free) filter['price.isFree'] = true;
     if (q.freeFood) filter.freeFood = true;
-    if (q.q) filter.$text = { $search: q.q };
+    // Match each typed word against the start of a word in the title, host, place or description, so "jaz" finds "Jazz".
+    if (q.q) {
+      filter.$and = q.q.split(/\s+/).map(word => {
+        // Escape regex characters so the search text is matched literally.
+        const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const start = new RegExp(`(^|\\W)${escaped}`, 'i');
+        return { $or: [{ title: start }, { 'host.name': start }, { 'location.text': start }, { description: start }] };
+      });
+    }
     if (q.place) {
       const place = await Place.findOne({ key: q.place }).select('_id').lean();
       if (!place) {

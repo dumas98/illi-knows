@@ -31,7 +31,9 @@ function EventRow({ event, n, on, onHover, foot }: { event: EventSummaryDTO; n: 
           ) : (
             <>
               <span>
-                {event.goingCount} going · {fmtPrice(event.price)}
+                {/* Show the going count only once someone has RSVP'd. */}
+                {event.goingCount > 0 && `${event.goingCount} going · `}
+                {fmtPrice(event.price)}
               </span>
               {event.freeFood && <span className="foodtag">Free food</span>}
               <span className="catchip">{categoryLabel(event.category)}</span>

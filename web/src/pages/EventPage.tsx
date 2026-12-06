@@ -156,7 +156,8 @@ export function RsvpPanel({ event }: { event: EventDetailDTO }) {
   return (
     <>
       <p className="count-big">
-        {event.goingCount} going
+        {/* Invite the first RSVP instead of showing 0 going. */}
+        {event.goingCount > 0 ? `${event.goingCount} going` : 'Be the first to go'}
         {going && (
           <>
             {' · '}
@@ -285,7 +286,8 @@ export function EventPage() {
         </nav>
       )}
       <section style={{ gap: 10 }}>
-        <Link to="/discover">Back to events</Link>
+        {/* Return to the last search and filters. */}
+        <Link to={`/discover?${sessionStorage.getItem('discoverSearch') ?? ''}`}>Back to events</Link>
         <p className="when">
           {fmtLongDay(e.startsAt)} · {fmtTime(e.startsAt)}
         </p>
