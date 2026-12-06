@@ -151,16 +151,19 @@ export function eventsRouter({ webUrl }: { webUrl: string }): Router {
     res.json(toEventDetail(e, toViewer(rsvp), organizer));
   });
 
-  router.get('/:id/banner', async (req, res) => {
-    const id = parse(objectId, req.params.id);
-    const e = await Event.findById(id).select('+banner.data');
-    if (!e?.banner?.data || (e.status !== 'published' && !(await canManage(currentUser(res), e)))) {
-      throw notFound('Banner not found.');
-    }
-    // A previously public image must stop being available when its event goes back to review.
-    res.set('Cache-Control', 'private, no-store');
-    res.type('image/webp').send(Buffer.from(e.banner.data));
-  });
+  for (const kind of ['banner', 'thumbnail'] as const) {
+    router.get(`/:id/${kind}`, async (req, res) => {
+      const id = parse(objectId, req.params.id);
+      const event = await Event.findById(id).select(`+${kind}.data`);
+      const data = event?.[kind]?.data;
+      if (!event || !data || (event.status !== 'published' && !(await canManage(currentUser(res), event)))) {
+        throw notFound(kind === 'banner' ? 'Banner not found.' : 'Thumbnail not found.');
+      }
+      // A public image must stop being available if the event goes back to review.
+      res.set('Cache-Control', 'private, no-store');
+      res.type('image/webp').send(Buffer.from(data));
+    });
+  }
 
   router.get('/:id/description-images/:imageId', async (req, res) => {
     const id = parse(objectId, req.params.id);

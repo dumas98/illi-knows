@@ -1,6 +1,19 @@
 import { useId, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { categoryLabel, REVIEW_TAB_LABELS, REVIEW_TABS, type EventSummaryDTO, type FeedQueueDTO, type ReviewAction, type ReviewItemDTO, type ReviewTab, type SourceSummaryDTO } from '@illi-knows/shared';
+import {
+  categoryLabel,
+  REVIEW_CHECK_LABELS,
+  REVIEW_CHECKS,
+  REVIEW_TAB_LABELS,
+  REVIEW_TABS,
+  type EventSummaryDTO,
+  type FeedQueueDTO,
+  type ReviewAction,
+  type ReviewCheck,
+  type ReviewItemDTO,
+  type ReviewTab,
+  type SourceSummaryDTO
+} from '@illi-knows/shared';
 import { useAuth } from '../auth/context';
 import { EventMapList } from '../components/EventMapList';
 import { EventDescription } from '../components/EventDescription';
@@ -273,7 +286,8 @@ export function Review() {
   const [params, setParams] = useSearchParams();
   const tab = (REVIEW_TABS as readonly string[]).includes(params.get('tab') ?? '') ? (params.get('tab') as ReviewTab) : 'pending';
   const view = params.get('view') === 'map' ? 'map' : 'list';
-  const queue = useReviewQueue(tab);
+  const check = (REVIEW_CHECKS as readonly string[]).includes(params.get('check') ?? '') ? (params.get('check') as ReviewCheck) : 'all';
+  const queue = useReviewQueue(tab, check);
   const sources = useSources();
   const places = usePlaces();
   const [now] = useState(() => Date.now());
@@ -298,6 +312,7 @@ export function Review() {
     });
   const items = queue.data?.items ?? [];
   const counts = queue.data?.counts;
+  const checkCounts = queue.data?.checkCounts;
   const onMap = items.filter(i => i.place);
   const offMap = items.filter(i => !i.place);
   const byId = new Map(items.map(i => [i.id, i]));
@@ -342,13 +357,39 @@ export function Review() {
         </div>
         {tab === 'approved' && <p className="small muted">Approved in the last two weeks.</p>}
         {tab === 'pending' && <FeedQueue />}
+        {checkCounts && checkCounts.all > 0 && (
+          <div className="stack" style={{ gap: 6 }}>
+            <div className="chips" role="group" aria-label="Show listings that need">
+              {REVIEW_CHECKS.filter(c => c === 'all' || c === check || checkCounts[c] > 0).map(c => (
+                <button key={c} type="button" className="chip" aria-pressed={check === c} onClick={() => set('check', c === 'all' ? null : c)}>
+                  {REVIEW_CHECK_LABELS[c]} ({checkCounts[c].toLocaleString()})
+                </button>
+              ))}
+            </div>
+            {checkCounts[check] > items.length && (
+              <p className="small muted">
+                Showing the first {items.length} of {checkCounts[check].toLocaleString()}
+                {tab === 'pending' ? ', soonest first.' : ', most recent first.'}
+              </p>
+            )}
+          </div>
+        )}
         <div className={queue.isPlaceholderData ? 'stale' : undefined} aria-busy={queue.isPlaceholderData}>
           <LoadState query={queue} empty={false} emptyText="">
             {items.length === 0 ? (
-              <div className="panel empty stack">
-                <h3>{tab === 'pending' ? 'Queue cleared' : 'Nothing in this list'}</h3>
-                <p className="muted">{tab === 'pending' ? 'New listings land here after the next sync or import.' : 'Listings you move here show up in this list.'}</p>
-              </div>
+              check !== 'all' ? (
+                <div className="panel empty stack">
+                  <h3>Nothing here with &ldquo;{REVIEW_CHECK_LABELS[check]}&rdquo;</h3>
+                  <button className="btn" type="button" onClick={() => set('check', null)}>
+                    Show all
+                  </button>
+                </div>
+              ) : (
+                <div className="panel empty stack">
+                  <h3>{tab === 'pending' ? 'Queue cleared' : 'Nothing in this list'}</h3>
+                  <p className="muted">{tab === 'pending' ? 'New listings land here after the next sync or import.' : 'Listings you move here show up in this list.'}</p>
+                </div>
+              )
             ) : view === 'map' ? (
               <>
                 {onMap.length > 0 && (

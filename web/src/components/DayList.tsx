@@ -1,21 +1,28 @@
 import { Link } from 'react-router-dom';
 import { categoryLabel, type EventSummaryDTO } from '@illi-knows/shared';
-import { catClass, dayKey, fmtDayNum, fmtLongDay, fmtMonth, fmtPrice, fmtTime, relativeDay, whereText } from '../lib/format';
+import { catClass, dayKey, fmtDay, fmtDayNum, fmtLongDay, fmtMonth, fmtPrice, fmtTime, relativeDay, whereText } from '../lib/format';
 import { EventCardArt } from './EventCardArt';
 
 function EventCard({ event }: { event: EventSummaryDTO }) {
   const sameDay = dayKey(event.startsAt) === dayKey(event.endsAt);
+  const hasThumbnail = !!event.thumbnailVersion;
+  const category = categoryLabel(event.category);
   return (
     <Link className={`hcard ${catClass(event.category)}`} to={`/events/${event.id}`}>
       <EventCardArt event={event}>
-        <span className="catchip" aria-hidden="true">{categoryLabel(event.category)}</span>
-        <span className="badge" aria-hidden="true">
-          <b>{fmtMonth(event.startsAt)}</b>
-          <i>{fmtDayNum(event.startsAt)}</i>
-        </span>
+        {!hasThumbnail && (
+          <>
+            <span className="catchip">{category}</span>
+            <span className="badge" aria-hidden="true">
+              <b>{fmtMonth(event.startsAt)}</b>
+              <i>{fmtDayNum(event.startsAt)}</i>
+            </span>
+          </>
+        )}
       </EventCardArt>
       <div className="hbody">
         <span className="when">
+          {hasThumbnail && `${fmtDay(event.startsAt)} · `}
           {fmtTime(event.startsAt)}
           {sameDay && ` to ${fmtTime(event.endsAt)}`}
         </span>
@@ -28,7 +35,7 @@ function EventCard({ event }: { event: EventSummaryDTO }) {
           <span aria-hidden="true">·</span>
           <span>{fmtPrice(event.price)}</span>
           {event.freeFood && <span className="foodtag">Free food</span>}
-          <span className="catchip only-sm">{categoryLabel(event.category)}</span>
+          {hasThumbnail && <span className="catchip">{category}</span>}
           {event.viewer?.going && <span className="going">{event.viewer.anonymous ? 'Going anonymously' : 'Going'}</span>}
         </span>
       </div>

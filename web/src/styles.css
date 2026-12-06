@@ -140,13 +140,18 @@ input:focus { border-color: var(--blue); outline: 0; box-shadow: 0 0 0 3px var(-
 /* Alternate Illini Orange and Blue so neighbouring categories look different. */
 :is(.cat-career, .cat-workshops, .cat-social, .cat-faith, .cat-arts) .art,
 .art:is(.cat-career, .cat-workshops, .cat-social, .cat-faith, .cat-arts) { background-color: var(--orange); }
-.art.sm { aspect-ratio: 1; border-radius: 10px; }
+.art.sm { border-radius: 10px; }
 .art.sm::after { display: none; }
 .art.wide { aspect-ratio: 21 / 9; }
 .art.has-banner { background: var(--blue); }
 .art.has-banner::after { display: none; }
 .event-banner { display: block; width: 100%; height: 100%; object-fit: cover; }
+.event-card-art { aspect-ratio: 1; }
+.event-card-art.has-thumbnail { background: var(--bg); }
+.event-card-art.has-thumbnail::after { display: none; }
+.event-thumbnail { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .banner-preview { max-width: 480px; height: auto; aspect-ratio: 21 / 9; border-radius: 12px; }
+.thumbnail-preview { display: block; width: min(160px, 100%); aspect-ratio: 1; object-fit: cover; border-radius: 12px; }
 .banner-picker { align-self: flex-start; max-width: 100%; color: var(--blue); border-radius: 10px; }
 .banner-picker::file-selector-button { margin-inline-end: 10px; font-family: inherit; font-size: inherit; line-height: inherit; }
 .banner-editor { width: min(600px, calc(100vw - 32px)); }
@@ -194,12 +199,31 @@ input:focus { border-color: var(--blue); outline: 0; box-shadow: 0 0 0 3px var(-
 
 .catgrid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; }
 @media (max-width: 820px) { .catgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.cattile { display: flex; flex-direction: column; background: var(--white); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; padding: 0; text-align: left; cursor: pointer; color: var(--blue); text-decoration: none; }
-.cattile:hover { border-color: var(--blue); }
+.cattile { display: flex; flex-direction: column; background: var(--white); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; padding: 0; text-align: left; cursor: pointer; color: var(--blue); text-decoration: none; transition: transform 0.2s ease, box-shadow 0.2s ease; }
+.cattile:hover { border-color: var(--blue); transform: translateY(-4px); box-shadow: 0 10px 22px rgba(19, 41, 75, 0.18); }
+@media (prefers-reduced-motion: reduce) { .cattile { transition: none; } .cattile:hover { transform: none; } }
 .cattile .art { aspect-ratio: 4 / 3; border-radius: 0; }
 .cattile > span:last-child { padding: 12px 14px 14px; }
 .cattile strong { font-family: var(--display); font-size: 16px; }
 .cattile:hover strong { text-decoration: underline; text-decoration-color: var(--orange); }
+
+/* Category illustrations: white line art plus the tile's accent (orange on blue tiles, blue on orange). */
+.art { --accent: var(--orange); }
+.art:is(.cat-career, .cat-workshops, .cat-social, .cat-faith, .cat-arts), :is(.cat-career, .cat-workshops, .cat-social, .cat-faith, .cat-arts) .art { --accent: var(--blue); }
+.catart { position: absolute; z-index: 1; right: 7%; bottom: 8%; height: 80%; width: auto; aspect-ratio: 1; overflow: visible; transition: transform 0.25s ease; }
+.cattile .catart { right: auto; bottom: auto; left: 50%; top: 50%; translate: -50% -50%; }
+.cattile:hover .catart, .cattile:focus-visible .catart { transform: rotate(-4deg) scale(1.06); }
+@media (prefers-reduced-motion: reduce) { .catart { transition: none; } }
+.catart .ln { fill: none; stroke: #ffffff; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+.catart .thin { stroke-width: 3.5; }
+.catart .ac { fill: var(--accent); }
+.catart .fill { fill: #ffffff; }
+.catart .acs { fill: none; stroke: var(--accent); stroke-width: 4; stroke-linecap: round; }
+/* On event cards: the date badge sits bottom left, so the drawing stays right; small map-row squares center it. */
+.art .catart { pointer-events: none; }
+.art.sm .catart { right: 14%; bottom: 14%; height: 72%; }
+.art.wide .catart { height: 76%; right: 5%; }
+
 .cattile span span { font-size: 14px; color: var(--storm); }
 
 .cmap { position: relative; background: var(--blue); border-radius: 14px; overflow: hidden; touch-action: none; user-select: none; }
@@ -252,7 +276,9 @@ input:focus { border-color: var(--blue); outline: 0; box-shadow: 0 0 0 3px var(-
 .mrow.on .mnum, .mrow:hover .mnum { background: var(--orange); color: var(--blue); }
 .hbody { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding-top: 2px; }
 .maphint { font-size: 14px; color: var(--storm); }
-@media (max-width: 600px) { .mrow { grid-template-columns: 28px 64px minmax(0, 1fr); gap: 10px; } }
+@media (max-width: 600px) {
+  .mrow { grid-template-columns: 28px 64px minmax(0, 1fr); gap: 10px; }
+}
 
 .ev-layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 36px; align-items: start; }
 @media (max-width: 900px) { .ev-layout { grid-template-columns: 1fr; } }
@@ -371,17 +397,14 @@ details td.num { text-align: right; font-variant-numeric: tabular-nums; }
 .dhead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding-top: 14px; font-size: 20px; }
 .dhead span { font-family: var(--body); font-size: 15px; font-weight: 600; color: var(--storm); }
 .hlist { display: flex; flex-direction: column; gap: 12px; }
-.hcard { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 20px; padding: 14px; background: var(--white); border: 1px solid var(--line); border-radius: 14px; text-decoration: none; color: var(--blue); }
+.hcard { display: grid; grid-template-columns: 220px minmax(0, 1fr); align-items: start; gap: 20px; padding: 14px; background: var(--white); border: 1px solid var(--line); border-radius: 14px; text-decoration: none; color: var(--blue); }
 .hcard:hover { border-color: var(--blue); }
 .hcard:hover h3 { text-decoration: underline; text-decoration-color: var(--orange); }
 .hcard .art { border-radius: 10px; }
-.hcard .only-sm { display: none; }
 @media (max-width: 600px) {
   .hcard { grid-template-columns: 76px minmax(0, 1fr); gap: 12px; padding: 12px; }
-  .hcard .art { aspect-ratio: 1; }
-  .hcard .art .catchip, .hcard .art::after { display: none; }
-  .hcard .badge { left: 50%; top: 50%; bottom: auto; transform: translate(-50%, -50%); }
-  .hcard .only-sm { display: inline-flex; }
+  .hcard .art .badge { display: none; }
+  .hcard .art .catchip { inset: 50% 4px auto; transform: translateY(-50%); justify-content: center; padding: 2px 3px; font-size: 10px; line-height: 1.15; text-align: center; white-space: normal; }
 }
 .weeknav { display: flex; align-items: center; gap: 8px; }
 .weeknav .btn { width: 36px; padding: 5px 0; font-size: 18px; line-height: 1.2; }

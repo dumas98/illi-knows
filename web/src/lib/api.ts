@@ -63,8 +63,8 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
   return (await res.json()) as T;
 }
 
-export async function loadEventBanner(id: string, signal?: AbortSignal): Promise<Blob> {
-  const res = await request(`/api/events/${id}/banner`, { headers: { Accept: 'image/webp' }, signal });
+export async function loadEventArtwork(id: string, kind: 'banner' | 'thumbnail', signal?: AbortSignal): Promise<Blob> {
+  const res = await request(`/api/events/${id}/${kind}`, { headers: { Accept: 'image/webp' }, signal });
   return res.blob();
 }
 
@@ -77,12 +77,12 @@ export async function saveEventWithImages<T extends OrganizerEventDTO>(
   path: string,
   method: 'POST' | 'PUT',
   input: EventInput | TipInput,
-  banner: File | undefined,
-  descriptionImages: [string, File][]
+  { banner, thumbnail, descriptionImages }: { banner?: File; thumbnail?: File; descriptionImages: [string, File][] }
 ): Promise<T> {
   const body = new FormData();
   body.set('event', JSON.stringify(input));
   if (banner) body.set('banner', banner);
+  if (thumbnail) body.set('thumbnail', thumbnail);
   for (const [id, file] of descriptionImages) body.set(`description-image-${id}`, file);
   const res = await request(path, { method, headers: { Accept: 'application/json' }, body });
   return (await res.json()) as T;

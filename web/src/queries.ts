@@ -18,6 +18,7 @@ import type {
   PlannerDTO,
   ReviewDecisionInput,
   ReviewItemDTO,
+  ReviewCheck,
   ReviewQueueDTO,
   ReviewTab,
   RsvpUpdate,
@@ -25,7 +26,7 @@ import type {
   TipInput
 } from '@illi-knows/shared';
 import { useAuth } from './auth/context';
-import { api, loadDescriptionImage, loadEventBanner, query, saveEventWithImages } from './lib/api';
+import { api, loadDescriptionImage, loadEventArtwork, query, saveEventWithImages } from './lib/api';
 
 export function usePlaces() {
   return useQuery({
@@ -96,10 +97,14 @@ export function useEvent(id: string | undefined) {
 }
 
 export function useEventBanner(id: string | undefined, version: string | undefined) {
+  return useEventArtwork(id, version, 'banner');
+}
+
+export function useEventArtwork(id: string | undefined, version: string | undefined, kind: 'banner' | 'thumbnail') {
   const { me } = useAuth();
   return useQuery({
-    queryKey: ['event-banner', id, version, me?.id ?? null],
-    queryFn: ({ signal }) => loadEventBanner(id!, signal),
+    queryKey: [`event-${kind}`, id, version, me?.id ?? null],
+    queryFn: ({ signal }) => loadEventArtwork(id!, kind, signal),
     enabled: !!id && !!version,
     retry: false
   });
@@ -213,21 +218,25 @@ function invalidateAfterOrganizerChange(qc: ReturnType<typeof useQueryClient>) {
   for (const key of ['organizer', 'events', 'event', 'planner', 'me']) void qc.invalidateQueries({ queryKey: [key] });
 }
 
-type EventFiles = { banner?: File; descriptionImages: [string, File][] };
+type EventFiles = { banner?: File; thumbnail?: File; descriptionImages: [string, File][] };
 
 export function useSaveEvent(id?: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ input, banner, descriptionImages, removeBanner }: { input: EventInput; removeBanner?: boolean } & EventFiles) => {
+    mutationFn: ({ input, banner, thumbnail, descriptionImages, removeBanner, removeThumbnail }: { input: EventInput; removeBanner?: boolean; removeThumbnail?: boolean } & EventFiles) => {
       const path = id ? `/api/organizer/events/${id}` : '/api/organizer/events';
       const method = id ? 'PUT' : 'POST';
-      const body = id && removeBanner ? { ...input, removeBanner: true } : input;
-      if (banner || descriptionImages.length) return saveEventWithImages<OrganizerEventDTO>(path, method, body, banner, descriptionImages);
+      const body = {
+        ...input,
+        ...(id && removeBanner ? { removeBanner: true } : {}),
+        ...(id && removeThumbnail ? { removeThumbnail: true } : {})
+      };
+      if (banner || thumbnail || descriptionImages.length) return saveEventWithImages<OrganizerEventDTO>(path, method, body, { banner, thumbnail, descriptionImages });
       return api<OrganizerEventDTO>(path, { method, body });
     },
-    onSuccess: (_event, { banner, removeBanner }) => {
+    onSuccess: (_event, { banner, thumbnail, removeBanner, removeThumbnail }) => {
       invalidateAfterOrganizerChange(qc);
-      if (banner || removeBanner) void qc.invalidateQueries({ queryKey: ['review'] });
+      if (banner || thumbnail || removeBanner || removeThumbnail) void qc.invalidateQueries({ queryKey: ['review'] });
     }
   });
 }
@@ -242,11 +251,11 @@ export function useDeleteEvent() {
 
 const isAdmin = (roles: readonly string[] | undefined) => !!roles?.includes('admin');
 
-export function useReviewQueue(tab: ReviewTab) {
+export function useReviewQueue(tab: ReviewTab, check: ReviewCheck = 'all') {
   const { me, status } = useAuth();
   return useQuery({
-    queryKey: ['review', 'queue', tab, me?.id ?? null],
-    queryFn: ({ signal }) => api<ReviewQueueDTO>(`/api/review/queue?tab=${tab}`, { signal }),
+    queryKey: ['review', 'queue', tab, check, me?.id ?? null],
+    queryFn: ({ signal }) => api<ReviewQueueDTO>(`/api/review/queue${query({ tab, check: check === 'all' ? undefined : check })}`, { signal }),
     enabled: status === 'signed-in' && isAdmin(me?.roles),
     placeholderData: keepPreviousData
   });
@@ -308,9 +317,9 @@ export function useBulkReopen() {
 export function useAddTip() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ input, banner, descriptionImages }: { input: TipInput } & EventFiles) => {
+    mutationFn: ({ input, banner, thumbnail, descriptionImages }: { input: TipInput } & EventFiles) => {
       const path = '/api/review/tips';
-      if (banner || descriptionImages.length) return saveEventWithImages<ReviewItemDTO>(path, 'POST', input, banner, descriptionImages);
+      if (banner || thumbnail || descriptionImages.length) return saveEventWithImages<ReviewItemDTO>(path, 'POST', input, { banner, thumbnail, descriptionImages });
       return api<ReviewItemDTO>(path, { method: 'POST', body: input });
     },
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['review'] })

@@ -5,6 +5,7 @@ import { SignInForm } from '../auth/SignInForm';
 import { EventMapList } from '../components/EventMapList';
 import { LoadState } from '../components/LoadState';
 import { catClass, dayKey, fmtLongDay } from '../lib/format';
+import { CategoryArt } from '../components/CategoryArt';
 import { useAllEvents, usePlaces } from '../queries';
 import { usePageTitle } from '../lib/usePageTitle';
 
@@ -123,7 +124,9 @@ export function Home() {
             const n = all.filter(e => e.category === c).length;
             return (
               <button key={c} type="button" className={`cattile ${catClass(c)}`} onClick={() => navigate(`/discover?category=${c}`)}>
-                <span className="art" aria-hidden="true" />
+                <span className="art" aria-hidden="true">
+                  <CategoryArt category={c} />
+                </span>
                 <span>
                   <strong>{CATEGORY_LABELS[c]}</strong>
                   <br />
@@ -151,12 +154,10 @@ export function Home() {
 
       {!signedIn && (
         <section className="lband bleed">
-          <div className="row between" style={{ alignItems: 'flex-end', gap: 16 }}>
-            <div className="stack" style={{ gap: 8 }}>
-              <h2>Sign in and it remembers for you</h2>
-              <p>Browsing stays open to everyone. An account adds the parts that follow you around campus.</p>
-            </div>
-            <button className="btn btn-blue" type="button" onClick={() => openSignIn()}>
+          <div className="stack" style={{ gap: 8 }}>
+            <h2>Sign in and it remembers for you</h2>
+            <p>Browsing stays open to everyone. An account adds the parts that follow you around campus.</p>
+            <button className="btn btn-blue" type="button" style={{ alignSelf: 'flex-start', marginTop: 8 }} onClick={() => openSignIn()}>
               Sign in
             </button>
           </div>

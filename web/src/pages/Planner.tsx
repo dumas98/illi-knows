@@ -98,14 +98,20 @@ function ComingUp({ events }: { events: EventSummaryDTO[] }) {
 }
 
 function Suggestion({ event }: { event: EventSummaryDTO }) {
+  const hasThumbnail = !!event.thumbnailVersion;
+  const category = categoryLabel(event.category);
   return (
     <Link className={`card ${catClass(event.category)}`} to={`/events/${event.id}`}>
       <EventCardArt event={event}>
-        <span className="catchip">{categoryLabel(event.category)}</span>
-        <span className="badge" aria-hidden="true">
-          <b>{fmtMonth(event.startsAt)}</b>
-          <i>{fmtDayNum(event.startsAt)}</i>
-        </span>
+        {!hasThumbnail && (
+          <>
+            <span className="catchip">{category}</span>
+            <span className="badge" aria-hidden="true">
+              <b>{fmtMonth(event.startsAt)}</b>
+              <i>{fmtDayNum(event.startsAt)}</i>
+            </span>
+          </>
+        )}
       </EventCardArt>
       <div className="cbody">
         <span className="when">
@@ -116,7 +122,8 @@ function Suggestion({ event }: { event: EventSummaryDTO }) {
           {event.host.name} · {whereText(event)}
         </span>
         <span className="foot">
-          {event.goingCount} going · {fmtPrice(event.price)}
+          <span>{event.goingCount} going · {fmtPrice(event.price)}</span>
+          {hasThumbnail && <span className="catchip">{category}</span>}
         </span>
       </div>
     </Link>

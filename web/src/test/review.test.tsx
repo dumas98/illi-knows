@@ -57,7 +57,9 @@ const QUEUE: ReviewQueueDTO = {
     item('q1', 'Open mic nite', { flags: [{ code: 'possible_duplicate', message: 'Possible duplicate of Open mic night', relatedEvent: { id: 'e9', title: 'Open mic night' } }] }),
     item('q2', 'Yoga on the quad', { from: 'Event board, Campus events calendar', source: { kind: 'event_board', handle: null, url: null } })
   ],
-  counts: { pending: 2, approved: 5, changes_requested: 1, rejected: 0 }
+  counts: { pending: 2, approved: 5, changes_requested: 1, rejected: 0 },
+  check: 'all',
+  checkCounts: { all: 2, clean: 1, location_missing: 0, possible_duplicate: 1, date_from_image: 0, not_an_event: 0, other: 0 }
 };
 const SOURCES: SourceSummaryDTO[] = [
   { kind: 'event_board', label: 'Event boards', mode: 'automatic', sources: 2, syncEveryMinutes: 30, lastRunAt: new Date(Date.now() - 12 * 60_000).toISOString(), newListings: 2, pending: 1, error: null },
@@ -111,6 +113,26 @@ function renderAt(url: string, me: MeDTO = admin) {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('Review queue', () => {
+  it('filters the queue by what needs checking', async () => {
+    const urls: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((u: string) => {
+        urls.push(u);
+        const url = new URL(u, 'http://x');
+        const body = url.pathname === '/api/review/queue' ? QUEUE : [];
+        return Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+      })
+    );
+    renderAt('/review');
+    const chips = await screen.findByRole('group', { name: 'Show listings that need' });
+    expect(within(chips).getByRole('button', { name: 'All (2)', pressed: true })).toBeTruthy();
+    expect(within(chips).getByRole('button', { name: 'No issues (1)' })).toBeTruthy();
+    expect(within(chips).queryByRole('button', { name: /Location missing/ })).toBeNull(); // none of those waiting
+    fireEvent.click(within(chips).getByRole('button', { name: 'Possible duplicate (1)' }));
+    await waitFor(() => expect(urls.some(u => u.includes('check=possible_duplicate'))).toBe(true));
+  });
+
   it('approves everything ready from one source after asking, and can undo the batch', async () => {
     const calls = stub(url => (url.endsWith('/approve-all') ? { approved: 271, held: 37, ids: ['a', 'b'] } : { reopened: 2 }));
     renderAt('/review');

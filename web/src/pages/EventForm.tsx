@@ -4,7 +4,7 @@ import { CATEGORIES, CATEGORY_HINTS, CATEGORY_LABELS, type Category, type PlaceK
 import { useAuth } from '../auth/context';
 import { ApiError } from '../lib/api';
 import { campusMinutes, dayKey } from '../lib/format';
-import { useAddTip, useEventBanner, useImageSource, useOrganizerEvent, usePlaces, useSaveEvent } from '../queries';
+import { useAddTip, useEventArtwork, useImageSource, useOrganizerEvent, usePlaces, useSaveEvent } from '../queries';
 import { useToast } from '../toast-context';
 import { usePageTitle } from '../lib/usePageTitle';
 import { SignInToOrganize, StatusPill } from './Organize';
@@ -47,7 +47,7 @@ const PLACE_KIND_LABELS: Record<PlaceKind, string> = {
 
 const KIND_ORDER: PlaceKind[] = ['venue', 'library', 'recreation', 'quad', 'green', 'field', 'building', 'residence'];
 
-type Errors = Partial<Record<keyof EventInput | 'hostName' | 'banner' | 'form', string>>;
+type Errors = Partial<Record<keyof EventInput | 'hostName' | 'banner' | 'thumbnail' | 'form', string>>;
 
 const hhmm = (iso: string) => {
   const m = campusMinutes(iso);
@@ -126,7 +126,8 @@ function Field({ id, label, error, hint, children }: { id: string; label: string
 
 const BANNER_FILE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
-function BannerField({ event, disabled, change, setChange, formError }: {
+function EventImageField({ kind, event, disabled, change, setChange, formError }: {
+  kind: 'banner' | 'thumbnail';
   event?: OrganizerEventDTO;
   disabled: boolean;
   change?: File | null;
@@ -134,32 +135,36 @@ function BannerField({ event, disabled, change, setChange, formError }: {
   formError?: string;
 }) {
   const id = useId();
-  const stored = useEventBanner(event?.id, event?.bannerVersion);
+  const isThumbnail = kind === 'thumbnail';
+  const version = isThumbnail ? event?.thumbnailVersion : event?.bannerVersion;
+  const stored = useEventArtwork(event?.id, version, kind);
   const [editor, setEditor] = useState<{ source: Blob; newSelection: boolean }>();
   const [error, setError] = useState('');
   const preview = change === undefined ? stored.data : change ?? undefined;
   const imageRef = useImageSource(preview);
   const message = error || formError;
-  const hasSavedBanner = !!event?.bannerVersion;
-  const updateBanner = (next: File | null | undefined) => {
+  const hasSavedImage = !!version;
+  const updateImage = (next: File | null | undefined) => {
     setError('');
     setChange(next);
   };
 
   return (
     <div className="field">
-      <label htmlFor={id}>Banner image</label>
+      <label htmlFor={id}>{isThumbnail ? 'Event thumbnail' : 'Banner image'}</label>
       <p id={`${id}-hint`} className="small muted">
-        JPEG, PNG, or WebP up to 2 MB. A wide image works best. The banner is saved with the event.
+        JPEG, PNG, or WebP up to 2 MB. {isThumbnail
+          ? 'Optional square image for event lists. Events without one show category artwork.'
+          : 'Wide image for the event detail page.'}
       </p>
       {preview ? (
-        <img className="event-banner banner-preview" ref={imageRef} alt={change ? 'Selected banner preview' : 'Current event banner'} />
+        <img className={isThumbnail ? "thumbnail-preview" : "event-banner banner-preview"} ref={imageRef} alt={change ? `Selected ${kind} preview` : `Current event ${kind}`} />
       ) : change === null ? (
-        <p className="small muted" role="status">The banner will be removed when you save.</p>
-      ) : hasSavedBanner && stored.isPending ? (
-        <p className="small muted" role="status">Loading current banner…</p>
-      ) : hasSavedBanner && stored.isError ? (
-        <p className="small muted">Couldn&apos;t load the current banner.</p>
+        <p className="small muted" role="status">The {kind} will be removed when you save.</p>
+      ) : hasSavedImage && stored.isPending ? (
+        <p className="small muted" role="status">Loading current {kind}…</p>
+      ) : hasSavedImage && stored.isError ? (
+        <p className="small muted">Couldn&apos;t load the current {kind}.</p>
       ) : null}
       <input
         id={id}
@@ -176,7 +181,7 @@ function BannerField({ event, disabled, change, setChange, formError }: {
           if (!BANNER_FILE_TYPES.includes(selected.type) || selected.size === 0) {
             setError('Choose a JPEG, PNG, or WebP image.');
           } else if (selected.size > BANNER_FILE_LIMIT) {
-            setError('Choose a banner under 2 MB.');
+            setError(`Choose a ${kind} under 2 MB.`);
           } else {
             setError('');
             setEditor({ source: selected, newSelection: true });
@@ -187,16 +192,16 @@ function BannerField({ event, disabled, change, setChange, formError }: {
       <div className="row">
         {preview && (
           <button className="btn btn-sm" type="button" disabled={disabled} onClick={() => setEditor({ source: preview, newSelection: false })}>
-            Edit banner
+            Edit {kind}
           </button>
         )}
-        {(preview || (hasSavedBanner && change === undefined)) && (
-          <button className="btn btn-sm" type="button" disabled={disabled} onClick={() => updateBanner(hasSavedBanner ? null : undefined)}>
+        {(preview || (hasSavedImage && change === undefined)) && (
+          <button className="btn btn-sm" type="button" disabled={disabled} onClick={() => updateImage(hasSavedImage ? null : undefined)}>
             Remove image
           </button>
         )}
-        {hasSavedBanner && change !== undefined && (
-          <button className="btn btn-sm" type="button" disabled={disabled} onClick={() => updateBanner(undefined)}>
+        {hasSavedImage && change !== undefined && (
+          <button className="btn btn-sm" type="button" disabled={disabled} onClick={() => updateImage(undefined)}>
             Undo Change
           </button>
         )}
@@ -204,8 +209,9 @@ function BannerField({ event, disabled, change, setChange, formError }: {
       {editor && (
         <BannerEditor
           {...editor}
+          kind={kind}
           onApply={file => {
-            updateBanner(file);
+            updateImage(file);
             setEditor(undefined);
           }}
           onCancel={() => setEditor(undefined)}
@@ -238,6 +244,7 @@ function FormBody({ event, today, mode = 'event' }: { event?: OrganizerEventDTO;
   const [f, setF] = useState<FormState>(() => initialState(event, me?.organizations[0]?.id ?? '', today));
   const [errors, setErrors] = useState<Errors>({});
   const [bannerChange, setBannerChange] = useState<File | null>();
+  const [thumbnailChange, setThumbnailChange] = useState<File | null>();
   const [inlineFiles, setInlineFiles] = useState<Record<string, File>>({});
   const set = <K extends keyof FormState>(k: K, v: FormState[K]) => setF(prev => ({ ...prev, [k]: v }));
 
@@ -296,6 +303,7 @@ function FormBody({ event, today, mode = 'event' }: { event?: OrganizerEventDTO;
     // Keep removed files available for undo, but send only images still in the editor.
     const descriptionImages = Object.entries(inlineFiles).filter(([id]) => input.descriptionHtml?.includes(`data-image-id="${id}"`));
     const banner = bannerChange ?? undefined;
+    const thumbnail = thumbnailChange ?? undefined;
     setErrors({});
     const onError = (err: Error) => {
       if (err instanceof ApiError && banner && ['invalid_banner', 'payload_too_large'].includes(err.code)) {
@@ -307,7 +315,7 @@ function FormBody({ event, today, mode = 'event' }: { event?: OrganizerEventDTO;
     if (tip) {
       const { organizationId: _org, submit: _submit, checkIn: _checkIn, ...rest } = input;
       const tipInput: TipInput = { ...rest, hostName: f.hostName };
-      addTip.mutate({ input: tipInput, banner, descriptionImages }, {
+      addTip.mutate({ input: tipInput, banner, thumbnail, descriptionImages }, {
         onSuccess: saved => {
           toast(`${saved.title} added to the review queue`);
           navigate('/review');
@@ -316,7 +324,7 @@ function FormBody({ event, today, mode = 'event' }: { event?: OrganizerEventDTO;
       });
       return;
     }
-    save.mutate({ input, banner, descriptionImages, removeBanner: bannerChange === null }, {
+    save.mutate({ input, banner, thumbnail, descriptionImages, removeBanner: bannerChange === null, removeThumbnail: thumbnailChange === null }, {
       onSuccess: saved => {
         toast(saved.status === 'in_review' ? `${saved.title} sent for review` : `${saved.title} saved as a draft`);
         navigate('/organize');
@@ -345,7 +353,8 @@ function FormBody({ event, today, mode = 'event' }: { event?: OrganizerEventDTO;
         </div>
       )}
 
-      <BannerField
+      <EventImageField
+        kind="banner"
         event={event}
         disabled={pending}
         change={bannerChange}
@@ -353,6 +362,18 @@ function FormBody({ event, today, mode = 'event' }: { event?: OrganizerEventDTO;
         setChange={change => {
           setBannerChange(change);
           setErrors(previous => previous.banner ? { ...previous, banner: undefined } : previous);
+        }}
+      />
+
+      <EventImageField
+        kind="thumbnail"
+        event={event}
+        disabled={pending}
+        change={thumbnailChange}
+        formError={errors.thumbnail}
+        setChange={change => {
+          setThumbnailChange(change);
+          setErrors(previous => previous.thumbnail ? { ...previous, thumbnail: undefined } : previous);
         }}
       />
 

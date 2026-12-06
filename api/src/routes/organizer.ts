@@ -7,12 +7,12 @@ import { HttpError, notFound, unauthorized } from '../lib/errors.js';
 import { toOrganizerEvent, type LeanOrganizerEvent } from '../lib/organizerEvent.js';
 import { objectId, parse } from '../lib/validate.js';
 import { Event, Organization, Rsvp, User, type UserDoc } from '../models/index.js';
-import { eventWithImages, makeBanner, prepareDescriptionImages, readBanner, readEventUpload } from '../services/bannerImage.js';
+import { eventWithImages, makeBanner, makeThumbnail, prepareDescriptionImages, readBanner, readEventUpload } from '../services/bannerImage.js';
 import { checkInKeys, checkInWindow, qrToken } from '../services/checkin.js';
 import { EventBody, rescheduleReminders, toFields } from '../services/eventInput.js';
 
 const DAY = 86_400_000;
-const UpdateEventBody = EventBody.extend({ removeBanner: z.boolean().optional() });
+const UpdateEventBody = EventBody.extend({ removeBanner: z.boolean().optional(), removeThumbnail: z.boolean().optional() });
 
 const CheckInSettings = z
   .object({
@@ -81,17 +81,19 @@ export function organizerRouter({ webUrl }: { webUrl: string }): Router {
 
   router.post('/events', readEventUpload, async (req, res) => {
     const user = me(res);
-    const { fields: input, image, descriptionFiles } = await eventWithImages(req);
+    const { fields: input, image, thumbnail: thumbnailFile, descriptionFiles } = await eventWithImages(req);
     const body = parse(EventBody, input);
     const now = new Date();
     const { flags, ...fields } = await toFields(user, body, now);
     const status: EventStatus = body.submit ? 'in_review' : 'draft';
     const banner = image ? await makeBanner(Buffer.from(await image.arrayBuffer())) : undefined;
+    const thumbnail = thumbnailFile ? await makeThumbnail(thumbnailFile) : undefined;
     const descriptionImages = await prepareDescriptionImages(fields.descriptionHtml, descriptionFiles);
     const created = await Event.create({
       ...fields,
       descriptionImages,
       ...(banner ? { banner } : {}),
+      ...(thumbnail ? { thumbnail } : {}),
       createdBy: user._id,
       source: { kind: 'organizer' },
       status,
@@ -108,31 +110,38 @@ export function organizerRouter({ webUrl }: { webUrl: string }): Router {
     const existing = await loadManaged(user, id);
     const now = new Date();
     requireEditable(existing, now);
-    const { fields: input, image, descriptionFiles } = await eventWithImages(req);
-    const { removeBanner, ...body } = parse(UpdateEventBody, input);
+    const { fields: input, image, thumbnail: thumbnailFile, descriptionFiles } = await eventWithImages(req);
+    const { removeBanner, removeThumbnail, ...body } = parse(UpdateEventBody, input);
     if (removeBanner && image) {
       throw new HttpError(400, 'invalid_banner', 'Choose whether to remove or replace the banner.');
+    }
+    if (removeThumbnail && thumbnailFile) {
+      const message = 'Choose whether to remove or replace the thumbnail.';
+      throw new HttpError(400, 'invalid_thumbnail', message, { thumbnail: [message] });
     }
     // Live or waiting events always go back to review; drafts and returned events can stay as they are.
     const submit = body.submit || existing.status === 'published' || existing.status === 'in_review';
     const { flags, ...fields } = await toFields(user, { ...body, submit }, now);
     const status: EventStatus = submit ? 'in_review' : (existing.status as EventStatus);
     const banner = image ? await makeBanner(Buffer.from(await image.arrayBuffer())) : undefined;
+    const thumbnail = thumbnailFile ? await makeThumbnail(thumbnailFile) : undefined;
     const descriptionImages = await prepareDescriptionImages(fields.descriptionHtml, descriptionFiles, id);
     const update: Record<string, unknown> = {
       // Hosting as yourself makes you the owner, so you keep access once the organization is removed.
-      $set: { ...fields, descriptionImages, ...(banner ? { banner } : {}), status, 'review.flags': flags, ...(fields.host.organization ? {} : { createdBy: user._id }) },
-      ...(removeBanner ? { $unset: { banner: 1 } } : {}),
+      $set: { ...fields, descriptionImages, ...(banner ? { banner } : {}), ...(thumbnail ? { thumbnail } : {}), status, 'review.flags': flags, ...(fields.host.organization ? {} : { createdBy: user._id }) },
+      ...((removeBanner || removeThumbnail) ? { $unset: { ...(removeBanner ? { banner: 1 } : {}), ...(removeThumbnail ? { thumbnail: 1 } : {}) } } : {}),
       ...(submit ? { $push: { 'review.history': { decision: 'submitted', by: user._id, at: now } } } : {})
     };
     const changingBanner = !!banner || !!removeBanner;
-    const changingImages = changingBanner || descriptionFiles.size > 0;
+    const changingThumbnail = !!thumbnail || !!removeThumbnail;
+    const changingImages = changingBanner || changingThumbnail || descriptionFiles.size > 0;
     const filter = changingImages
       ? {
         _id: id,
         status: existing.status as EventStatus,
         endsAt: { $gte: new Date() },
         ...(changingBanner ? { 'banner.version': existing.banner?.version ?? null } : {}),
+        ...(changingThumbnail ? { 'thumbnail.version': existing.thumbnail?.version ?? null } : {}),
         ...(await scopeFor(user))
       }
       : { _id: id };

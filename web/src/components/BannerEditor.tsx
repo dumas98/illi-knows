@@ -1,7 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 
 export const BANNER_FILE_LIMIT = 2_000_000;
-const ASPECT = 7 / 3;
 
 type Crop = { x: number; y: number; width: number };
 const CORNERS = [
@@ -13,23 +12,23 @@ const CORNERS = [
 type Corner = (typeof CORNERS)[number];
 
 const clamp = (value: number, max: number) => Math.max(0, Math.min(value, max));
-const cropWidth = (width: number, height: number) => Math.min(width, height * ASPECT);
+const cropWidth = (width: number, height: number, aspect: number) => Math.min(width, height * aspect);
 
-function placeCrop(crop: Crop, width: number, height: number): Crop {
-  return { ...crop, x: clamp(crop.x, width - crop.width), y: clamp(crop.y, height - crop.width / ASPECT) };
+function placeCrop(crop: Crop, width: number, height: number, aspect: number): Crop {
+  return { ...crop, x: clamp(crop.x, width - crop.width), y: clamp(crop.y, height - crop.width / aspect) };
 }
 
-function resizeCrop(crop: Crop, corner: Corner, change: number, width: number, height: number): Crop {
+function resizeCrop(crop: Crop, corner: Corner, change: number, width: number, height: number, aspect: number): Crop {
   const anchorX = corner.x === 1 ? crop.x : crop.x + crop.width;
-  const anchorY = corner.y === 1 ? crop.y : crop.y + crop.width / ASPECT;
+  const anchorY = corner.y === 1 ? crop.y : crop.y + crop.width / aspect;
   const roomX = corner.x === 1 ? width - anchorX : anchorX;
   const roomY = corner.y === 1 ? height - anchorY : anchorY;
-  const max = cropWidth(roomX, roomY);
-  const min = Math.min(max, cropWidth(width, height) / 5);
+  const max = cropWidth(roomX, roomY, aspect);
+  const min = Math.min(max, cropWidth(width, height, aspect) / 5);
   const next = Math.max(min, Math.min(crop.width + change, max));
   return {
     x: corner.x === 1 ? anchorX : anchorX - next,
-    y: corner.y === 1 ? anchorY : anchorY - next / ASPECT,
+    y: corner.y === 1 ? anchorY : anchorY - next / aspect,
     width: next
   };
 }
@@ -53,12 +52,15 @@ type Drag = {
   corner?: Corner;
 };
 
-export function BannerEditor({ source, newSelection, onApply, onCancel }: {
+export function BannerEditor({ source, newSelection, kind, onApply, onCancel }: {
   source: Blob;
+  kind: 'banner' | 'thumbnail';
   newSelection: boolean;
   onApply: (file: File) => void;
   onCancel: () => void;
 }) {
+  const [unitWidth, unitHeight, maxWidth] = kind === 'thumbnail' ? [1, 1, 480] : [7, 3, 1600];
+  const aspect = unitWidth / unitHeight;
   const titleId = useId();
   const guideId = useId();
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -72,15 +74,15 @@ export function BannerEditor({ source, newSelection, onApply, onCancel }: {
   const sideways = turns % 2 !== 0;
   const width = image ? (sideways ? image.naturalHeight : image.naturalWidth) : 1;
   const height = image ? (sideways ? image.naturalWidth : image.naturalHeight) : 1;
-  const maxCrop = cropWidth(width, height);
-  const crop = position ?? { x: (width - maxCrop) / 2, y: (height - maxCrop / ASPECT) / 2, width: maxCrop };
-  const changed = turns !== 0 || width * 3 !== height * 7 || width - crop.width > 0.001;
+  const maxCrop = cropWidth(width, height, aspect);
+  const crop = position ?? { x: (width - maxCrop) / 2, y: (height - maxCrop / aspect) / 2, width: maxCrop };
+  const changed = turns !== 0 || width * unitHeight !== height * unitWidth || width - crop.width > 0.001;
   const previewScale = Math.min(1, 1000 / Math.max(width, height));
   const cropStyle = {
     left: `${crop.x / width * 100}%`,
     top: `${crop.y / height * 100}%`,
     width: `${crop.width / width * 100}%`,
-    height: `${crop.width / ASPECT / height * 100}%`
+    height: `${crop.width / aspect / height * 100}%`
   };
 
   useEffect(() => {
@@ -113,11 +115,11 @@ export function BannerEditor({ source, newSelection, onApply, onCancel }: {
 
   const rotate = (step: -1 | 1) => {
     const centerX = crop.x + crop.width / 2;
-    const centerY = crop.y + crop.width / ASPECT / 2;
-    const nextWidth = crop.width / maxCrop * cropWidth(height, width);
+    const centerY = crop.y + crop.width / aspect / 2;
+    const nextWidth = crop.width / maxCrop * cropWidth(height, width, aspect);
     const nextCenterX = step === 1 ? height - centerY : centerY;
     const nextCenterY = step === 1 ? centerX : width - centerX;
-    setPosition(placeCrop({ x: nextCenterX - nextWidth / 2, y: nextCenterY - nextWidth / ASPECT / 2, width: nextWidth }, height, width));
+    setPosition(placeCrop({ x: nextCenterX - nextWidth / 2, y: nextCenterY - nextWidth / aspect / 2, width: nextWidth }, height, width, aspect));
     setTurns(previous => (previous + step + 4) % 4);
   };
 
@@ -137,10 +139,10 @@ export function BannerEditor({ source, newSelection, onApply, onCancel }: {
     const dy = (event.clientY - drag.y) * height / bounds.height;
     if (drag.corner) {
       // Project the drag onto the diagonal so the opposite corner stays anchored.
-      const change = (dx * drag.corner.x + dy * drag.corner.y / ASPECT) / (1 + 1 / ASPECT ** 2);
-      setPosition(resizeCrop(drag.crop, drag.corner, change, width, height));
+      const change = (dx * drag.corner.x + dy * drag.corner.y / aspect) / (1 + 1 / aspect ** 2);
+      setPosition(resizeCrop(drag.crop, drag.corner, change, width, height, aspect));
     } else {
-      setPosition(placeCrop({ ...drag.crop, x: drag.crop.x + dx, y: drag.crop.y + dy }, width, height));
+      setPosition(placeCrop({ ...drag.crop, x: drag.crop.x + dx, y: drag.crop.y + dy }, width, height, aspect));
     }
   };
 
@@ -155,8 +157,8 @@ export function BannerEditor({ source, newSelection, onApply, onCancel }: {
     if (!dx && !dy) return;
     event.preventDefault();
     setPosition(corner
-      ? resizeCrop(crop, corner, dx * corner.x + dy * corner.y * ASPECT, width, height)
-      : placeCrop({ ...crop, x: crop.x + dx, y: crop.y + dy }, width, height));
+      ? resizeCrop(crop, corner, dx * corner.x + dy * corner.y * aspect, width, height, aspect)
+      : placeCrop({ ...crop, x: crop.x + dx, y: crop.y + dy }, width, height, aspect));
   };
 
   const apply = () => {
@@ -167,11 +169,11 @@ export function BannerEditor({ source, newSelection, onApply, onCancel }: {
       return;
     }
     const canvas = document.createElement('canvas');
-    // Use whole 7:3 units so the exported image matches the crop box.
-    const units = Math.max(1, Math.floor(Math.min(crop.width, 1600) / 7));
-    canvas.width = units * 7;
-    canvas.height = units * 3;
-    drawImage(canvas, image, turns, width, height, crop, crop.width / ASPECT);
+    // Use whole ratio units so the exported dimensions match the crop box.
+    const units = Math.max(1, Math.floor(Math.min(crop.width, maxWidth) / unitWidth));
+    canvas.width = units * unitWidth;
+    canvas.height = units * unitHeight;
+    drawImage(canvas, image, turns, width, height, crop, crop.width / aspect);
     setBusy(true);
     setError('');
     canvas.toBlob(blob => {
@@ -182,7 +184,7 @@ export function BannerEditor({ source, newSelection, onApply, onCancel }: {
         return;
       }
       const extension = blob.type === 'image/webp' ? 'webp' : 'png';
-      onApply(new File([blob], `banner.${extension}`, { type: blob.type }));
+      onApply(new File([blob], `${kind}.${extension}`, { type: blob.type }));
     }, 'image/webp', 0.92);
   };
 
@@ -197,7 +199,7 @@ export function BannerEditor({ source, newSelection, onApply, onCancel }: {
       }}
     >
       <div className="stack">
-        <h2 id={titleId}>Edit banner</h2>
+        <h2 id={titleId}>Edit {kind}</h2>
         {image ? (
           <>
             <p className="small muted" id={guideId}>

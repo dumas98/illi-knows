@@ -23,6 +23,7 @@ interface LeanPlaceRef {
 export interface LeanEvent {
   _id: Types.ObjectId;
   banner?: { version?: string | null } | null;
+  thumbnail?: { version?: string | null } | null;
   title: string;
   description?: string | null;
   descriptionHtml?: string | null;
@@ -87,6 +88,7 @@ export function toEventSummary(e: LeanEvent, viewer: ViewerRsvpDTO | null = null
     id: String(e._id),
     title: e.title,
     ...(e.banner?.version ? { bannerVersion: e.banner.version } : {}),
+    ...(e.thumbnail?.version ? { thumbnailVersion: e.thumbnail.version } : {}),
     category: e.category as Category,
     startsAt: e.startsAt.toISOString(),
     endsAt: e.endsAt.toISOString(),

@@ -33,6 +33,11 @@ const EventSchema = new Schema(
       mediaType: { type: String, enum: ['image/webp'] },
       data: { type: Buffer, select: false }
     },
+    thumbnail: {
+      version: { type: String },
+      mediaType: { type: String, enum: ['image/webp'] },
+      data: { type: Buffer, select: false }
+    },
     description: { type: String, trim: true, maxlength: 5000, default: '' },
     descriptionHtml: { type: String, maxlength: 30_000 },
     descriptionImages: { type: [DescriptionImageSchema], default: undefined },
