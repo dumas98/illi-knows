@@ -156,7 +156,8 @@ export function RsvpPanel({ event }: { event: EventDetailDTO }) {
   return (
     <>
       <p className="count-big">
-        {event.goingCount} going
+        {/* Invite the first RSVP instead of showing 0 going. */}
+        {event.goingCount > 0 ? `${event.goingCount} going` : 'Be the first to go'}
         {going && (
           <>
             {' · '}

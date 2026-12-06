@@ -383,8 +383,10 @@ export function CampusMap({ places, events, selectedId = null, highlightId = nul
                 {m.n}. {fmtDay(m.event.startsAt)} · {fmtTime(m.event.startsAt)}
               </span>
               <strong>{m.event.title}</strong>
+              {/* Show the going count only once someone has RSVP'd. */}
               <span className="small muted">
-                {m.event.locationText} · {m.event.goingCount} going
+                {m.event.locationText}
+                {m.event.goingCount > 0 && ` · ${m.event.goingCount} going`}
               </span>
               <Link to={`/events/${m.event.id}`} className="small" style={{ fontWeight: 700 }}>
                 View event

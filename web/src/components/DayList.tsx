@@ -31,8 +31,13 @@ function EventCard({ event }: { event: EventSummaryDTO }) {
           {event.host.name} · {whereText(event)}
         </span>
         <span className="foot">
-          <span>{event.goingCount} going</span>
-          <span aria-hidden="true">·</span>
+          {/* Show the going count only once someone has RSVP'd. */}
+          {event.goingCount > 0 && (
+            <>
+              <span>{event.goingCount} going</span>
+              <span aria-hidden="true">·</span>
+            </>
+          )}
           <span>{fmtPrice(event.price)}</span>
           {event.freeFood && <span className="foodtag">Free food</span>}
           {hasImage && <span className="catchip">{category}</span>}
