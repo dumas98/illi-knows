@@ -60,7 +60,7 @@
     },
     "ui": {
       "enabled": true,
-      "port": 4400
+      "port": 4001
     },
     "singleProjectMode": true
   }

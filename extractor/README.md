@@ -13,13 +13,13 @@ The plan and the reasoning behind each rule are in [docs/extractor-plan.md](../d
 
 ## Set up
 
-Python 3.9 or newer.
+Python 3.9 or newer. On Windows, use `python` instead of `python3`, and `.venv\Scripts\` wherever this page says `.venv/bin/`.
 
 ```bash
 cd extractor
 python3 -m venv .venv
-.venv/bin/pip install --upgrade pip
-.venv/bin/pip install -e '.[dev]'
+.venv/bin/python -m pip install --upgrade pip
+.venv/bin/python -m pip install -e '.[dev]'
 cp .env.example .env   # then fill in INGEST_API_KEY
 ```
 
