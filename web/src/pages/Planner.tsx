@@ -3,8 +3,9 @@ import { categoryLabel, REMINDER_LABELS, type EventSummaryDTO, type PlannerDTO }
 import { useAuth } from '../auth/context';
 import { Bars } from '../components/Bars';
 import { CampusMap } from '../components/CampusMap';
+import { EventCardArt } from '../components/EventCardArt';
 import { LoadState } from '../components/LoadState';
-import { catClass, dayKey, fmtDay, fmtDayNum, fmtLongDay, fmtMonth, fmtPrice, fmtTime, relativeDay, whereText } from '../lib/format';
+import { cardImage, catClass, dayKey, fmtDay, fmtDayNum, fmtLongDay, fmtMonth, fmtPrice, fmtTime, relativeDay, whereText } from '../lib/format';
 import { usePlaces, usePlanner, useRsvp } from '../queries';
 import { useToast } from '../toast-context';
 import { usePageTitle } from '../lib/usePageTitle';
@@ -97,15 +98,21 @@ function ComingUp({ events }: { events: EventSummaryDTO[] }) {
 }
 
 function Suggestion({ event }: { event: EventSummaryDTO }) {
+  const hasImage = !!cardImage(event);
+  const category = categoryLabel(event.category);
   return (
     <Link className={`card ${catClass(event.category)}`} to={`/events/${event.id}`}>
-      <div className="art">
-        <span className="catchip">{categoryLabel(event.category)}</span>
-        <span className="badge" aria-hidden="true">
-          <b>{fmtMonth(event.startsAt)}</b>
-          <i>{fmtDayNum(event.startsAt)}</i>
-        </span>
-      </div>
+      <EventCardArt event={event}>
+        {!hasImage && (
+          <>
+            <span className="catchip">{category}</span>
+            <span className="badge" aria-hidden="true">
+              <b>{fmtMonth(event.startsAt)}</b>
+              <i>{fmtDayNum(event.startsAt)}</i>
+            </span>
+          </>
+        )}
+      </EventCardArt>
       <div className="cbody">
         <span className="when">
           {fmtDay(event.startsAt)} · {fmtTime(event.startsAt)}
@@ -115,7 +122,8 @@ function Suggestion({ event }: { event: EventSummaryDTO }) {
           {event.host.name} · {whereText(event)}
         </span>
         <span className="foot">
-          {event.goingCount} going · {fmtPrice(event.price)}
+          <span>{event.goingCount} going · {fmtPrice(event.price)}</span>
+          {hasImage && <span className="catchip">{category}</span>}
         </span>
       </div>
     </Link>

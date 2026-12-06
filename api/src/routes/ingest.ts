@@ -101,6 +101,8 @@ export function ingestRouter({ apiKey }: { apiKey?: string }): Router {
       const fields = {
         title: l.title,
         description: l.description,
+        descriptionHtml: null,
+        descriptionImages: [],
         category: l.category,
         startsAt,
         endsAt,

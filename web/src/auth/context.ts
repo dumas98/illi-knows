@@ -6,21 +6,21 @@ export type AuthStatus = 'loading' | 'guest' | 'unverified' | 'signed-in';
 
 export interface AuthContextValue {
   status: AuthStatus;
+  needsProfile: boolean;
   firebaseUser: User | null;
   me: MeDTO | null;
   error: string | null;
   busy: boolean;
   dialog: { open: boolean; title: string };
   signInWithGoogle(): Promise<void>;
-  signInWithEmail(email: string, password: string): Promise<void>;
-  createAccount(name: string, email: string, password: string): Promise<void>;
+  continueWithEmail(email: string, password: string): Promise<void>;
+  completeRegistration(name: string): Promise<void>;
   resendVerification(): Promise<void>;
   checkVerification(): Promise<void>;
   signOut(): Promise<void>;
   requireSignIn(title: string, after?: () => void): void;
   openSignIn(title?: string): void;
   closeDialog(): void;
-  clearError(): void;
   /** The demo "View as" menu. Present only when the API runs in demo mode. */
   demo?: {
     personas: ConfigDTO['demoPersonas'];

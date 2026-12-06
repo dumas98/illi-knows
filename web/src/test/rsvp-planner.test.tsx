@@ -22,21 +22,21 @@ const me: MeDTO = {
 function authValue(signedIn: boolean, overrides: Partial<AuthContextValue> = {}): AuthContextValue {
   return {
     status: signedIn ? 'signed-in' : 'guest',
+    needsProfile: false,
     firebaseUser: null,
     me: signedIn ? me : null,
     error: null,
     busy: false,
     dialog: { open: false, title: '' },
     signInWithGoogle: vi.fn(),
-    signInWithEmail: vi.fn(),
-    createAccount: vi.fn(),
+    continueWithEmail: vi.fn(),
+    completeRegistration: vi.fn(),
     resendVerification: vi.fn(),
     checkVerification: vi.fn(),
     signOut: vi.fn(),
     requireSignIn: vi.fn(),
     openSignIn: vi.fn(),
     closeDialog: vi.fn(),
-    clearError: vi.fn(),
     ...overrides
   };
 }

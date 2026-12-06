@@ -1,4 +1,4 @@
-import type { Category, DemoPersonaKey, EventStatus, FeedKind, FlagCode, FoundVia, PlaceKind, Reminder, ReviewDecision, Role, SourceKind } from './constants.js';
+import type { Category, DemoPersonaKey, EventStatus, FeedKind, FlagCode, FoundVia, PlaceKind, Reminder, ReviewCheck, ReviewDecision, Role, SourceKind } from './constants.js';
 
 export interface ApiErrorBody {
   error: { code: string; message: string; details?: unknown };
@@ -33,15 +33,23 @@ export interface ViewerRsvpDTO {
   checkedIn: boolean;
 }
 
+export const EVENT_LOCATION_TYPES = ['on_campus', 'off_campus', 'online'] as const;
+export type EventLocationType = (typeof EVENT_LOCATION_TYPES)[number];
+
 export interface EventSummaryDTO {
   id: string;
   title: string;
+  /** Version of the uploaded event detail banner. */
+  bannerVersion?: string;
+  /** Version of the uploaded square thumbnail for event lists. */
+  thumbnailVersion?: string;
   category: Category;
   startsAt: string;
   endsAt: string;
   place: PlaceRefDTO | null;
   locationText: string;
   locationDetail: string | null;
+  locationType?: EventLocationType;
   host: { name: string; organizationId: string | null };
   price: { isFree: boolean; amountCents: number | null; note: string | null };
   /** Food is served (free to attendees). A tag that works with any category. */
@@ -53,7 +61,10 @@ export interface EventSummaryDTO {
 }
 
 export interface EventDetailDTO extends EventSummaryDTO {
+  /** Available to attendees with an active RSVP. */
+  zoomUrl?: string;
   description: string;
+  descriptionHtml?: string;
   status: EventStatus;
   publishedAt: string | null;
   /** Door check-in, when the organizer turned it on. */
@@ -71,6 +82,7 @@ export interface AttendeeDTO {
 export interface AttendeesDTO {
   total: number;
   shown: AttendeeDTO[];
+  nextCursor: string | null;
 }
 
 export interface MeDTO {
@@ -119,6 +131,8 @@ export interface PlannerDTO {
 export interface EventInput {
   title: string;
   description: string;
+  /** Optional rich text. The API sanitizes it and derives the plain-text description. */
+  descriptionHtml?: string;
   category: Category;
   /** YYYY-MM-DD */
   date: string;
@@ -132,6 +146,8 @@ export interface EventInput {
   locationDetail: string;
   /** Free-text location, used when placeKey is null. */
   locationText: string;
+  locationType?: EventLocationType;
+  zoomUrl?: string;
   /** Host organization, or null to host as yourself. */
   organizationId: string | null;
   isFree: boolean;
@@ -146,8 +162,10 @@ export interface EventInput {
 }
 
 export interface OrganizerEventDTO extends EventSummaryDTO {
+  zoomUrl?: string;
   status: EventStatus;
   description: string;
+  descriptionHtml?: string;
   /** The event has ended. */
   ended: boolean;
   /** The reviewer's latest note, shown when changes are requested. */
@@ -196,8 +214,13 @@ export interface ReviewItemDTO extends OrganizerEventDTO {
 
 export interface ReviewQueueDTO {
   tab: ReviewTab;
+  /** Which checks the items were filtered by. */
+  check: ReviewCheck;
+  /** At most 200, soonest first for pending. */
   items: ReviewItemDTO[];
   counts: Record<ReviewTab, number>;
+  /** Listings in this tab for each check filter. */
+  checkCounts: Record<ReviewCheck, number>;
 }
 
 export const REVIEW_ACTIONS = ['approve', 'request_changes', 'reject', 'reopen'] as const;

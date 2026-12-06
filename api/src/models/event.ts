@@ -1,5 +1,5 @@
 import { Schema, model, type HydratedDocumentFromSchema, type InferSchemaType } from 'mongoose';
-import { CATEGORIES, EVENT_STATUSES, FLAG_CODES, REVIEW_DECISIONS, SOURCE_KINDS } from '@illi-knows/shared';
+import { CATEGORIES, EVENT_LOCATION_TYPES, EVENT_STATUSES, FLAG_CODES, REVIEW_DECISIONS, SOURCE_KINDS } from '@illi-knows/shared';
 
 const FlagSchema = new Schema(
   {
@@ -20,10 +20,27 @@ const ReviewEntrySchema = new Schema(
   { _id: false }
 );
 
+const DescriptionImageSchema = new Schema(
+  { id: { type: String, required: true }, data: { type: Buffer, select: false, required: true } },
+  { _id: false }
+);
+
 const EventSchema = new Schema(
   {
     title: { type: String, required: true, trim: true, maxlength: 120 },
+    banner: {
+      version: { type: String },
+      mediaType: { type: String, enum: ['image/webp'] },
+      data: { type: Buffer, select: false }
+    },
+    thumbnail: {
+      version: { type: String },
+      mediaType: { type: String, enum: ['image/webp'] },
+      data: { type: Buffer, select: false }
+    },
     description: { type: String, trim: true, maxlength: 5000, default: '' },
+    descriptionHtml: { type: String, maxlength: 30_000 },
+    descriptionImages: { type: [DescriptionImageSchema], default: undefined },
     category: { type: String, enum: CATEGORIES, required: true },
     startsAt: { type: Date, required: true },
     endsAt: {
@@ -37,9 +54,11 @@ const EventSchema = new Schema(
       }
     },
     location: {
+      kind: { type: String, enum: EVENT_LOCATION_TYPES },
       place: { type: Schema.Types.ObjectId, ref: 'Place' },
       detail: { type: String, trim: true, maxlength: 120 },
-      text: { type: String, trim: true, maxlength: 200 }
+      text: { type: String, trim: true, maxlength: 200 },
+      zoomUrl: { type: String, trim: true, maxlength: 2048 }
     },
     host: {
       organization: { type: Schema.Types.ObjectId, ref: 'Organization' },

@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EventSummaryDTO } from '@illi-knows/shared';
 import { AuthContext, type AuthContextValue } from '../auth/context';
 import { addDaysKey, campusMidnight, campusMinutes, dayKey, weekStartKey, weekLabel } from '../lib/format';
@@ -100,7 +100,15 @@ function stubApi(items: EventSummaryDTO[], nextCursor: string | null = null) {
 const eventCalls = (m: ReturnType<typeof stubApi>) => m.mock.calls.map(([u]) => new URL(u, 'http://x')).filter(u => u.pathname === '/api/events');
 
 describe('Discover page', () => {
-  const soon = new Date(Date.now() + 26 * 3_600_000).toISOString();
+  const now = new Date('2026-11-25T18:00:00.000Z');
+  const tomorrow = addDaysKey(dayKey(now), 1);
+  const soon = new Date(campusMidnight(tomorrow).getTime() + 12 * 3_600_000).toISOString();
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(now);
+  });
+  afterEach(() => vi.useRealTimers());
 
   it('groups the list by day and sends the When and filter choices to the API', async () => {
     const fetchMock = stubApi([event('e1', 'Open mic night', soon, 2, { freeFood: true })], 'next');

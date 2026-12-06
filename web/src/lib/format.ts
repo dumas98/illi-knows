@@ -1,4 +1,4 @@
-import { CAMPUS_TIMEZONE } from '@illi-knows/shared';
+import { CAMPUS_TIMEZONE, type EventSummaryDTO } from '@illi-knows/shared';
 
 const tz = { timeZone: CAMPUS_TIMEZONE } as const;
 const dayKeyFmt = new Intl.DateTimeFormat('en-CA', { ...tz, year: 'numeric', month: '2-digit', day: '2-digit' });
@@ -130,4 +130,13 @@ export function locationSite(e: { locationText: string; source: { url: string | 
 export function whereText(e: { locationText: string; source: { url: string | null } }): string {
   const site = locationSite(e);
   return e.locationText || (site ? `Location on ${site}` : 'Location to be announced');
+}
+
+export type CardImageFields = Pick<EventSummaryDTO, 'thumbnailVersion' | 'bannerVersion'>;
+
+/** The picture a card shows: the square thumbnail, or else the banner cropped to fit. */
+export function cardImage(event: CardImageFields): { kind: 'thumbnail' | 'banner'; version: string } | null {
+  if (event.thumbnailVersion) return { kind: 'thumbnail', version: event.thumbnailVersion };
+  if (event.bannerVersion) return { kind: 'banner', version: event.bannerVersion };
+  return null;
 }

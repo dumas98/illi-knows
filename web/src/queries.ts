@@ -1,3 +1,4 @@
+import { useCallback } from 'react';
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
   ApproveAllResultDTO,
@@ -17,6 +18,7 @@ import type {
   PlannerDTO,
   ReviewDecisionInput,
   ReviewItemDTO,
+  ReviewCheck,
   ReviewQueueDTO,
   ReviewTab,
   RsvpUpdate,
@@ -24,7 +26,7 @@ import type {
   TipInput
 } from '@illi-knows/shared';
 import { useAuth } from './auth/context';
-import { api, query } from './lib/api';
+import { api, loadDescriptionImage, loadEventArtwork, query, saveEventWithImages } from './lib/api';
 
 export function usePlaces() {
   return useQuery({
@@ -94,6 +96,42 @@ export function useEvent(id: string | undefined) {
   });
 }
 
+export function useEventBanner(id: string | undefined, version: string | undefined) {
+  return useEventArtwork(id, version, 'banner');
+}
+
+export function useEventArtwork(id: string | undefined, version: string | undefined, kind: 'banner' | 'thumbnail') {
+  const { me } = useAuth();
+  return useQuery({
+    queryKey: [`event-${kind}`, id, version, me?.id ?? null],
+    queryFn: ({ signal }) => loadEventArtwork(id!, kind, signal),
+    enabled: !!id && !!version,
+    retry: false
+  });
+}
+
+export function useDescriptionImage(eventId: string | undefined, imageId: string, staged?: File) {
+  const { me } = useAuth();
+  return useQuery({
+    queryKey: ['description-image', eventId, imageId, me?.id ?? null],
+    queryFn: ({ signal }) => loadDescriptionImage(eventId!, imageId, signal),
+    enabled: !!eventId && !!imageId && !staged,
+    retry: false
+  });
+}
+
+export function useImageSource(blob: Blob | undefined) {
+  return useCallback((img: HTMLImageElement | null) => {
+    if (!img || !blob) return;
+    const source = URL.createObjectURL(blob);
+    img.src = source;
+    return () => {
+      img.removeAttribute('src');
+      URL.revokeObjectURL(source);
+    };
+  }, [blob]);
+}
+
 export function useBasemap() {
   return useQuery({
     queryKey: ['basemap'],
@@ -107,9 +145,13 @@ export function useBasemap() {
 }
 
 export function useAttendees(id: string | undefined) {
-  return useQuery({
-    queryKey: ['attendees', id],
-    queryFn: ({ signal }) => api<AttendeesDTO>(`/api/events/${id}/attendees?limit=12`, { signal }),
+  const { me } = useAuth();
+  return useInfiniteQuery({
+    queryKey: ['attendees', id, me?.id ?? null],
+    queryFn: ({ signal, pageParam }) =>
+      api<AttendeesDTO>(`/api/events/${id}/attendees${query({ limit: 20, cursor: pageParam })}`, { signal }),
+    initialPageParam: null as string | null,
+    getNextPageParam: last => last.nextCursor,
     enabled: !!id
   });
 }
@@ -176,12 +218,26 @@ function invalidateAfterOrganizerChange(qc: ReturnType<typeof useQueryClient>) {
   for (const key of ['organizer', 'events', 'event', 'planner', 'me']) void qc.invalidateQueries({ queryKey: [key] });
 }
 
+type EventFiles = { banner?: File; thumbnail?: File; descriptionImages: [string, File][] };
+
 export function useSaveEvent(id?: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (input: EventInput) =>
-      api<OrganizerEventDTO>(id ? `/api/organizer/events/${id}` : '/api/organizer/events', { method: id ? 'PUT' : 'POST', body: input }),
-    onSuccess: () => invalidateAfterOrganizerChange(qc)
+    mutationFn: ({ input, banner, thumbnail, descriptionImages, removeBanner, removeThumbnail }: { input: EventInput; removeBanner?: boolean; removeThumbnail?: boolean } & EventFiles) => {
+      const path = id ? `/api/organizer/events/${id}` : '/api/organizer/events';
+      const method = id ? 'PUT' : 'POST';
+      const body = {
+        ...input,
+        ...(id && removeBanner ? { removeBanner: true } : {}),
+        ...(id && removeThumbnail ? { removeThumbnail: true } : {})
+      };
+      if (banner || thumbnail || descriptionImages.length) return saveEventWithImages<OrganizerEventDTO>(path, method, body, { banner, thumbnail, descriptionImages });
+      return api<OrganizerEventDTO>(path, { method, body });
+    },
+    onSuccess: (_event, { banner, thumbnail, removeBanner, removeThumbnail }) => {
+      invalidateAfterOrganizerChange(qc);
+      if (banner || thumbnail || removeBanner || removeThumbnail) void qc.invalidateQueries({ queryKey: ['review'] });
+    }
   });
 }
 
@@ -195,11 +251,11 @@ export function useDeleteEvent() {
 
 const isAdmin = (roles: readonly string[] | undefined) => !!roles?.includes('admin');
 
-export function useReviewQueue(tab: ReviewTab) {
+export function useReviewQueue(tab: ReviewTab, check: ReviewCheck = 'all') {
   const { me, status } = useAuth();
   return useQuery({
-    queryKey: ['review', 'queue', tab, me?.id ?? null],
-    queryFn: ({ signal }) => api<ReviewQueueDTO>(`/api/review/queue?tab=${tab}`, { signal }),
+    queryKey: ['review', 'queue', tab, check, me?.id ?? null],
+    queryFn: ({ signal }) => api<ReviewQueueDTO>(`/api/review/queue${query({ tab, check: check === 'all' ? undefined : check })}`, { signal }),
     enabled: status === 'signed-in' && isAdmin(me?.roles),
     placeholderData: keepPreviousData
   });
@@ -261,7 +317,11 @@ export function useBulkReopen() {
 export function useAddTip() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (input: TipInput) => api<ReviewItemDTO>('/api/review/tips', { method: 'POST', body: input }),
+    mutationFn: ({ input, banner, thumbnail, descriptionImages }: { input: TipInput } & EventFiles) => {
+      const path = '/api/review/tips';
+      if (banner || thumbnail || descriptionImages.length) return saveEventWithImages<ReviewItemDTO>(path, 'POST', input, { banner, thumbnail, descriptionImages });
+      return api<ReviewItemDTO>(path, { method: 'POST', body: input });
+    },
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['review'] })
   });
 }

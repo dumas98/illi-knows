@@ -2,6 +2,7 @@ import type { Types } from 'mongoose';
 import type {
   Category,
   EventDetailDTO,
+  EventLocationType,
   EventStatus,
   EventSummaryDTO,
   PlaceDTO,
@@ -21,12 +22,21 @@ interface LeanPlaceRef {
 
 export interface LeanEvent {
   _id: Types.ObjectId;
+  banner?: { version?: string | null } | null;
+  thumbnail?: { version?: string | null } | null;
   title: string;
   description?: string | null;
+  descriptionHtml?: string | null;
   category: string;
   startsAt: Date;
   endsAt: Date;
-  location?: { place?: LeanPlaceRef | Types.ObjectId | null; detail?: string | null; text?: string | null } | null;
+  location?: {
+    kind?: string | null;
+    place?: LeanPlaceRef | Types.ObjectId | null;
+    detail?: string | null;
+    text?: string | null;
+    zoomUrl?: string | null;
+  } | null;
   host: { name: string; organization?: Types.ObjectId | null };
   createdBy?: Types.ObjectId | null;
   price?: { isFree?: boolean | null; amountCents?: number | null; note?: string | null } | null;
@@ -77,12 +87,15 @@ export function toEventSummary(e: LeanEvent, viewer: ViewerRsvpDTO | null = null
   return {
     id: String(e._id),
     title: e.title,
+    ...(e.banner?.version ? { bannerVersion: e.banner.version } : {}),
+    ...(e.thumbnail?.version ? { thumbnailVersion: e.thumbnail.version } : {}),
     category: e.category as Category,
     startsAt: e.startsAt.toISOString(),
     endsAt: e.endsAt.toISOString(),
     place,
     locationText: e.location?.text ?? place?.name ?? '',
     locationDetail: e.location?.detail ?? null,
+    ...(e.location?.kind ? { locationType: e.location.kind as EventLocationType } : {}),
     host: { name: e.host.name, organizationId: e.host.organization ? String(e.host.organization) : null },
     price: {
       isFree: e.price?.isFree ?? true,
@@ -97,9 +110,12 @@ export function toEventSummary(e: LeanEvent, viewer: ViewerRsvpDTO | null = null
 }
 
 export function toEventDetail(e: LeanEvent, viewer: ViewerRsvpDTO | null = null, viewerIsOrganizer = false): EventDetailDTO {
+  const zoomUrl = e.status === 'published' && viewer?.going && e.location?.kind === 'online' ? e.location.zoomUrl : undefined;
   return {
     ...toEventSummary(e, viewer),
+    ...(zoomUrl ? { zoomUrl } : {}),
     description: e.description ?? '',
+    ...(e.descriptionHtml ? { descriptionHtml: e.descriptionHtml } : {}),
     status: e.status as EventStatus,
     publishedAt: e.publishedAt ? e.publishedAt.toISOString() : null,
     checkIn: (() => {

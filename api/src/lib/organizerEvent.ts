@@ -14,8 +14,10 @@ export function toOrganizerEvent(e: LeanOrganizerEvent, now = new Date()): Organ
   const submitted = [...(e.review?.history ?? [])].reverse().find(h => h.decision === 'submitted');
   return {
     ...toEventSummary(e),
+    ...(e.location?.kind === 'online' && e.location.zoomUrl ? { zoomUrl: e.location.zoomUrl } : {}),
     status,
     description: e.description ?? '',
+    ...(e.descriptionHtml ? { descriptionHtml: e.descriptionHtml } : {}),
     ended,
     reviewNote: status === 'changes_requested' || status === 'rejected' ? (e.review?.note ?? null) : null,
     stats: {

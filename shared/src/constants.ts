@@ -1,5 +1,6 @@
 export const CAMPUS_TIMEZONE = 'America/Chicago';
 export const CAMPUS_EMAIL_DOMAIN = 'illinois.edu';
+export const DESCRIPTION_IMAGE_LIMIT = 3;
 
 export const ROLES = ['student', 'organizer', 'admin'] as const;
 export type Role = (typeof ROLES)[number];
@@ -73,6 +74,18 @@ export const FLAG_CODES = ['location_missing', 'possible_duplicate', 'not_an_eve
 export type FlagCode = (typeof FLAG_CODES)[number];
 /** Flags that keep a listing out of "Approve all from a source": a person has to look at these. A missing location doesn't. */
 export const HOLD_FLAGS: readonly FlagCode[] = ['possible_duplicate', 'not_an_event', 'date_from_image', 'other'];
+/** Review queue filter by what a listing needs checked: everything, nothing flagged, or one kind of flag. */
+export const REVIEW_CHECKS = ['all', 'clean', 'location_missing', 'possible_duplicate', 'date_from_image', 'not_an_event', 'other'] as const;
+export type ReviewCheck = (typeof REVIEW_CHECKS)[number];
+export const REVIEW_CHECK_LABELS: Record<ReviewCheck, string> = {
+  all: 'All',
+  clean: 'No issues',
+  location_missing: 'Location missing',
+  possible_duplicate: 'Possible duplicate',
+  date_from_image: 'Date to check',
+  not_an_event: 'Maybe not an event',
+  other: 'Other'
+};
 
 export const FOUND_VIA = ['instagram', 'event_board', 'friends', 'search', 'map', 'other'] as const;
 export type FoundVia = (typeof FOUND_VIA)[number];

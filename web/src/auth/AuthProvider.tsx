@@ -32,9 +32,8 @@ function friendlyError(err: unknown): string | null {
     case 'auth/invalid-credential':
     case 'auth/wrong-password':
     case 'auth/user-not-found':
-      return "That email and password don't match.";
     case 'auth/email-already-in-use':
-      return 'An account with that email already exists. Sign in instead.';
+      return "That email and password don't match.";
     case 'auth/weak-password':
       return 'Use a password with at least 6 characters.';
     case 'auth/invalid-email':
@@ -48,6 +47,22 @@ function friendlyError(err: unknown): string | null {
   }
 }
 
+function needsProfile(user: User | null): boolean {
+  return !!user && !user.emailVerified && !user.displayName?.trim() && user.providerData.some(p => p.providerId === 'password');
+}
+
+async function continueWithPassword(email: string, password: string): Promise<void> {
+  if (!canUseAccount(email)) throw new ApiError(400, 'email_domain', WRONG_DOMAIN);
+  try {
+    await signInWithEmailAndPassword(auth, email, password);
+    return;
+  } catch (err) {
+    // Firebase can return invalid-credential for either an unknown email or an incorrect password.
+    if (!(err instanceof FirebaseError) || !['auth/user-not-found', 'auth/invalid-credential'].includes(err.code)) throw err;
+  }
+  await createUserWithEmailAndPassword(auth, email, password);
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
@@ -55,6 +70,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [, setVersion] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [verificationPending, setVerificationPending] = useState(false);
   const [dialog, setDialog] = useState({ open: false, title: 'Sign in to Illi-Knows' });
   const after = useRef<(() => void) | null>(null);
   const [persona, setPersona] = useState<DemoPersonaKey | null>(getDemoPersona);
@@ -80,6 +96,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(
     () =>
       onIdTokenChanged(auth, user => {
+        if (!user) setVerificationPending(false);
         if (user && !canUseAccount(user.email)) {
           setError(WRONG_DOMAIN);
           void firebaseSignOut(auth);
@@ -91,7 +108,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     []
   );
 
-  const usable = !!firebaseUser && firebaseUser.emailVerified && canUseAccount(firebaseUser.email);
+  const usable = !verificationPending && !!firebaseUser && firebaseUser.emailVerified && canUseAccount(firebaseUser.email);
   const meKey = ['me', firebaseUser?.uid ?? (demoPersona ? `demo:${demoPersona}` : undefined)];
   const meQuery = useQuery({
     queryKey: meKey,
@@ -123,7 +140,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   if (!ready) status = 'loading';
   else if (demoPersona) status = meQuery.data ? 'signed-in' : meQuery.isError ? 'guest' : 'loading';
   else if (!firebaseUser || !canUseAccount(firebaseUser.email)) status = 'guest';
-  else if (!firebaseUser.emailVerified) status = 'unverified';
+  else if (verificationPending || !firebaseUser.emailVerified) status = 'unverified';
   else if (meQuery.data) status = 'signed-in';
   else if (meQuery.isError) status = 'guest';
 
@@ -142,6 +159,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const value = useMemo<AuthContextValue>(
     () => ({
       status,
+      needsProfile: status === 'unverified' && needsProfile(firebaseUser),
       firebaseUser,
       me: meQuery.data ?? null,
       error,
@@ -153,17 +171,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           provider.setCustomParameters({ hd: CAMPUS_EMAIL_DOMAIN, prompt: 'select_account' });
           await signInWithPopup(auth, provider);
         }),
-      signInWithEmail: (email, password) =>
+      continueWithEmail: (email, password) => attempt(() => continueWithPassword(email.trim(), password)),
+      completeRegistration: name =>
         attempt(async () => {
-          if (!canUseAccount(email)) throw new ApiError(400, 'email_domain', WRONG_DOMAIN);
-          await signInWithEmailAndPassword(auth, email.trim(), password);
-        }),
-      createAccount: (name, email, password) =>
-        attempt(async () => {
-          if (!canUseAccount(email)) throw new ApiError(400, 'email_domain', WRONG_DOMAIN);
-          const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
-          if (name.trim()) await updateProfile(cred.user, { displayName: name.trim() });
-          await sendEmailVerification(cred.user);
+          const user = auth.currentUser;
+          const displayName = name.trim();
+          if (!user || !needsProfile(user)) return;
+          if (!displayName || displayName.length > 80) {
+            throw new ApiError(400, 'invalid_name', 'Enter your full name, up to 80 characters.');
+          }
+          await updateProfile(user, { displayName });
+          await sendEmailVerification(user);
         }),
       resendVerification: () =>
         attempt(async () => {
@@ -171,12 +189,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }),
       checkVerification: () =>
         attempt(async () => {
-          if (!auth.currentUser) return;
-          await auth.currentUser.reload();
-          await auth.currentUser.getIdToken(true);
-          setFirebaseUser(auth.currentUser);
-          setVersion(v => v + 1);
-          if (!auth.currentUser.emailVerified) throw new ApiError(400, 'email_unverified', "We can't see the verification yet. Click the link in the email, then try again.");
+          const user = auth.currentUser;
+          if (!user) return;
+          // Reload can expose emailVerified before Firebase has refreshed the ID token.
+          setVerificationPending(true);
+          await user.reload();
+          if (!user.emailVerified) throw new ApiError(400, 'email_unverified', "We can't see the verification yet. Click the link in the email, then try again.");
+          await user.getIdToken(true);
+          if (auth.currentUser?.uid === user.uid) {
+            setFirebaseUser(user);
+            setVersion(v => v + 1);
+            setVerificationPending(false);
+          }
         }),
       signOut,
       requireSignIn: (title, then) => {
@@ -197,7 +221,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         after.current = null;
         setDialog(d => ({ ...d, open: false }));
       },
-      clearError: () => setError(null),
       demo: demoMode
         ? {
             personas: config.data?.demoPersonas ?? [],

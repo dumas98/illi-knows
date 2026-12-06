@@ -1,26 +1,30 @@
 import { useId, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { CATEGORIES, CATEGORY_HINTS, CATEGORY_LABELS, type Category, type PlaceKind, type EventInput, type OrganizerEventDTO, type PlaceDTO, type TipInput } from '@illi-knows/shared';
+import { CATEGORIES, CATEGORY_HINTS, CATEGORY_LABELS, type Category, type PlaceKind, type EventInput, type EventLocationType, type OrganizerEventDTO, type PlaceDTO, type TipInput } from '@illi-knows/shared';
 import { useAuth } from '../auth/context';
 import { ApiError } from '../lib/api';
-import { addDaysKey, campusMinutes, dayKey } from '../lib/format';
-import { useAddTip, useOrganizerEvent, usePlaces, useSaveEvent } from '../queries';
+import { campusMinutes, dayKey } from '../lib/format';
+import { useAddTip, useEventArtwork, useImageSource, useOrganizerEvent, usePlaces, useSaveEvent } from '../queries';
 import { useToast } from '../toast-context';
 import { usePageTitle } from '../lib/usePageTitle';
 import { SignInToOrganize, StatusPill } from './Organize';
+import { BannerEditor, BANNER_FILE_LIMIT } from '../components/BannerEditor';
 import { Combobox, Select } from '../components/Menu';
+import { SimpleEditor } from '../components/simple-editor/SimpleEditor';
 
 interface FormState {
   title: string;
   description: string;
+  descriptionHtml?: string;
   category: Category;
   date: string;
   startTime: string;
   endTime: string;
   placeName: string;
-  offMap: boolean;
+  locationType: EventLocationType;
   locationDetail: string;
   locationText: string;
+  zoomUrl: string;
   organizationId: string;
   hostName: string;
   checkIn: boolean;
@@ -43,7 +47,7 @@ const PLACE_KIND_LABELS: Record<PlaceKind, string> = {
 
 const KIND_ORDER: PlaceKind[] = ['venue', 'library', 'recreation', 'quad', 'green', 'field', 'building', 'residence'];
 
-type Errors = Partial<Record<keyof EventInput | 'hostName' | 'form', string>>;
+type Errors = Partial<Record<keyof EventInput | 'hostName' | 'banner' | 'thumbnail' | 'form', string>>;
 
 const hhmm = (iso: string) => {
   const m = campusMinutes(iso);
@@ -56,13 +60,14 @@ function initialState(e: OrganizerEventDTO | undefined, defaultOrg: string, toda
       title: '',
       description: '',
       category: 'Music',
-      date: addDaysKey(today, 7),
+      date: today,
       startTime: '19:00',
       endTime: '21:00',
       placeName: '',
-      offMap: false,
+      locationType: 'on_campus',
       locationDetail: '',
       locationText: '',
+      zoomUrl: '',
       organizationId: defaultOrg,
       hostName: '',
       checkIn: false,
@@ -75,14 +80,16 @@ function initialState(e: OrganizerEventDTO | undefined, defaultOrg: string, toda
   return {
     title: e.title,
     description: e.description,
+    descriptionHtml: e.descriptionHtml,
     category: e.category,
     date: dayKey(e.startsAt),
     startTime: hhmm(e.startsAt),
     endTime: hhmm(e.endsAt),
     placeName: e.place?.name ?? '',
-    offMap: !e.place && !!e.locationText,
+    locationType: e.locationType ?? (!e.place && e.locationText ? 'off_campus' : 'on_campus'),
     locationDetail: e.place ? (e.locationDetail ?? '') : '',
-    locationText: e.place ? '' : e.locationText,
+    locationText: e.place || e.locationType === 'online' ? '' : e.locationText,
+    zoomUrl: e.zoomUrl ?? '',
     organizationId: e.host.organizationId ?? '',
     hostName: e.host.name,
     checkIn: e.checkInEnabled,
@@ -117,6 +124,103 @@ function Field({ id, label, error, hint, children }: { id: string; label: string
   );
 }
 
+const BANNER_FILE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+
+function EventImageField({ kind, event, disabled, change, setChange, formError }: {
+  kind: 'banner' | 'thumbnail';
+  event?: OrganizerEventDTO;
+  disabled: boolean;
+  change?: File | null;
+  setChange: (change: File | null | undefined) => void;
+  formError?: string;
+}) {
+  const id = useId();
+  const isThumbnail = kind === 'thumbnail';
+  const version = isThumbnail ? event?.thumbnailVersion : event?.bannerVersion;
+  const stored = useEventArtwork(event?.id, version, kind);
+  const [editor, setEditor] = useState<{ source: Blob; newSelection: boolean }>();
+  const [error, setError] = useState('');
+  const preview = change === undefined ? stored.data : change ?? undefined;
+  const imageRef = useImageSource(preview);
+  const message = error || formError;
+  const hasSavedImage = !!version;
+  const updateImage = (next: File | null | undefined) => {
+    setError('');
+    setChange(next);
+  };
+
+  return (
+    <div className="field">
+      <label htmlFor={id}>{isThumbnail ? 'Event thumbnail' : 'Banner image'}</label>
+      <p id={`${id}-hint`} className="small muted">
+        JPEG, PNG, or WebP up to 2 MB. {isThumbnail
+          ? 'Optional square image for event lists. Events without one show category artwork.'
+          : 'Wide image for the event detail page.'}
+      </p>
+      {preview ? (
+        <img className={isThumbnail ? "thumbnail-preview" : "event-banner banner-preview"} ref={imageRef} alt={change ? `Selected ${kind} preview` : `Current event ${kind}`} />
+      ) : change === null ? (
+        <p className="small muted" role="status">The {kind} will be removed when you save.</p>
+      ) : hasSavedImage && stored.isPending ? (
+        <p className="small muted" role="status">Loading current {kind}…</p>
+      ) : hasSavedImage && stored.isError ? (
+        <p className="small muted">Couldn&apos;t load the current {kind}.</p>
+      ) : null}
+      <input
+        id={id}
+        type="file"
+        className="banner-picker"
+        accept={BANNER_FILE_TYPES.join(',')}
+        disabled={disabled}
+        aria-invalid={!!message}
+        aria-describedby={message ? `${id}-hint ${id}-error` : `${id}-hint`}
+        onChange={e => {
+          const selected = e.currentTarget.files?.[0];
+          e.currentTarget.value = '';
+          if (!selected) return;
+          if (!BANNER_FILE_TYPES.includes(selected.type) || selected.size === 0) {
+            setError('Choose a JPEG, PNG, or WebP image.');
+          } else if (selected.size > BANNER_FILE_LIMIT) {
+            setError(`Choose a ${kind} under 2 MB.`);
+          } else {
+            setError('');
+            setEditor({ source: selected, newSelection: true });
+          }
+        }}
+      />
+      {message && <p id={`${id}-error`} className="err" role="alert">{message}</p>}
+      <div className="row">
+        {preview && (
+          <button className="btn btn-sm" type="button" disabled={disabled} onClick={() => setEditor({ source: preview, newSelection: false })}>
+            Edit {kind}
+          </button>
+        )}
+        {(preview || (hasSavedImage && change === undefined)) && (
+          <button className="btn btn-sm" type="button" disabled={disabled} onClick={() => updateImage(hasSavedImage ? null : undefined)}>
+            Remove image
+          </button>
+        )}
+        {hasSavedImage && change !== undefined && (
+          <button className="btn btn-sm" type="button" disabled={disabled} onClick={() => updateImage(undefined)}>
+            Undo Change
+          </button>
+        )}
+      </div>
+      {editor && (
+        <BannerEditor
+          {...editor}
+          kind={kind}
+          onApply={file => {
+            updateImage(file);
+            setEditor(undefined);
+          }}
+          onCancel={() => setEditor(undefined)}
+        />
+      )}
+    </div>
+  );
+}
+
 /** `tip` is the admin's word-of-mouth form: a typed host name, and it goes straight to the review queue. */
 function FormBody({ event, today, mode = 'event' }: { event?: OrganizerEventDTO; today: string; mode?: 'event' | 'tip' }) {
   const { me } = useAuth();
@@ -139,6 +243,9 @@ function FormBody({ event, today, mode = 'event' }: { event?: OrganizerEventDTO;
   const id = (name: string) => `${ids}-${name}`;
   const [f, setF] = useState<FormState>(() => initialState(event, me?.organizations[0]?.id ?? '', today));
   const [errors, setErrors] = useState<Errors>({});
+  const [bannerChange, setBannerChange] = useState<File | null>();
+  const [thumbnailChange, setThumbnailChange] = useState<File | null>();
+  const [inlineFiles, setInlineFiles] = useState<Record<string, File>>({});
   const set = <K extends keyof FormState>(k: K, v: FormState[K]) => setF(prev => ({ ...prev, [k]: v }));
 
   const live = event?.status === 'published';
@@ -148,12 +255,25 @@ function FormBody({ event, today, mode = 'event' }: { event?: OrganizerEventDTO;
 
   const submit = (sendForReview: boolean) => (ev?: FormEvent) => {
     ev?.preventDefault();
+    if (pending) return;
     const local: Errors = {};
     if (!f.title.trim()) local.title = 'Enter an event name.';
     if (tip && !f.hostName.trim()) local.hostName = 'Enter who is hosting it.';
     if (!f.date) local.date = 'Pick a date.';
-    const place = f.offMap ? undefined : findPlace(places.data ?? [], f.placeName);
-    if (!f.offMap && f.placeName.trim() && !place) local.placeKey = 'Pick a place from the list, or tick "Not on the campus map".';
+    const onCampus = f.locationType === 'on_campus';
+    const offCampus = f.locationType === 'off_campus';
+    const online = f.locationType === 'online';
+    const placeKey = onCampus
+      ? findPlace(places.data ?? [], f.placeName)?.key ?? (event?.place?.name === f.placeName ? event.place.key : null)
+      : null;
+    // An existing listing with no location can still be edited without supplying one.
+    const legacyMissing = event && !event.locationType && !event.place && !event.locationText
+      && onCampus && !f.placeName.trim() && !f.locationDetail.trim();
+    if (onCampus && !placeKey && (f.placeName.trim() || (sendForReview && !legacyMissing))) {
+      local.placeKey = 'Pick a place from the list.';
+    }
+    if (sendForReview && offCampus && !f.locationText.trim()) local.locationText = 'Enter the street address.';
+    if (sendForReview && online && !f.zoomUrl.trim()) local.zoomUrl = 'Enter the Zoom link.';
     if (!f.isFree && !(Number(f.price) > 0)) local.priceDollars = 'Enter a price, or mark the event as free.';
     if (Object.keys(local).length) {
       setErrors(local);
@@ -162,13 +282,16 @@ function FormBody({ event, today, mode = 'event' }: { event?: OrganizerEventDTO;
     const input: EventInput = {
       title: f.title,
       description: f.description,
+      ...(f.descriptionHtml !== undefined ? { descriptionHtml: f.descriptionHtml } : {}),
       category: f.category,
       date: f.date,
       startTime: f.startTime,
       endTime: f.endTime,
-      placeKey: place?.key ?? null,
-      locationDetail: place ? f.locationDetail : '',
-      locationText: f.offMap ? f.locationText : '',
+      placeKey,
+      locationDetail: placeKey ? f.locationDetail : '',
+      locationText: offCampus ? f.locationText : '',
+      ...(legacyMissing ? {} : { locationType: f.locationType }),
+      ...(online ? { zoomUrl: f.zoomUrl } : {}),
       organizationId: f.organizationId || null,
       isFree: f.isFree,
       priceDollars: f.isFree ? null : Number(f.price),
@@ -177,16 +300,22 @@ function FormBody({ event, today, mode = 'event' }: { event?: OrganizerEventDTO;
       submit: sendForReview,
       checkIn: f.checkIn
     };
+    // Keep removed files available for undo, but send only images still in the editor.
+    const descriptionImages = Object.entries(inlineFiles).filter(([id]) => input.descriptionHtml?.includes(`data-image-id="${id}"`));
+    const banner = bannerChange ?? undefined;
+    const thumbnail = thumbnailChange ?? undefined;
     setErrors({});
     const onError = (err: Error) => {
-      if (err instanceof ApiError && Object.keys(err.fields).length) {
+      if (err instanceof ApiError && banner && ['invalid_banner', 'payload_too_large'].includes(err.code)) {
+        setErrors({ banner: err.message });
+      } else if (err instanceof ApiError && Object.keys(err.fields).length) {
         setErrors(Object.fromEntries(Object.entries(err.fields).map(([k, v]) => [k, v[0]])) as Errors);
       } else setErrors({ form: err.message || 'Something went wrong. Try again.' });
     };
     if (tip) {
       const { organizationId: _org, submit: _submit, checkIn: _checkIn, ...rest } = input;
       const tipInput: TipInput = { ...rest, hostName: f.hostName };
-      addTip.mutate(tipInput, {
+      addTip.mutate({ input: tipInput, banner, thumbnail, descriptionImages }, {
         onSuccess: saved => {
           toast(`${saved.title} added to the review queue`);
           navigate('/review');
@@ -195,7 +324,7 @@ function FormBody({ event, today, mode = 'event' }: { event?: OrganizerEventDTO;
       });
       return;
     }
-    save.mutate(input, {
+    save.mutate({ input, banner, thumbnail, descriptionImages, removeBanner: bannerChange === null, removeThumbnail: thumbnailChange === null }, {
       onSuccess: saved => {
         toast(saved.status === 'in_review' ? `${saved.title} sent for review` : `${saved.title} saved as a draft`);
         navigate('/organize');
@@ -223,6 +352,30 @@ function FormBody({ event, today, mode = 'event' }: { event?: OrganizerEventDTO;
             : 'This event is waiting for review. Saving keeps it in the queue with your changes.'}
         </div>
       )}
+
+      <EventImageField
+        kind="banner"
+        event={event}
+        disabled={pending}
+        change={bannerChange}
+        formError={errors.banner}
+        setChange={change => {
+          setBannerChange(change);
+          setErrors(previous => previous.banner ? { ...previous, banner: undefined } : previous);
+        }}
+      />
+
+      <EventImageField
+        kind="thumbnail"
+        event={event}
+        disabled={pending}
+        change={thumbnailChange}
+        formError={errors.thumbnail}
+        setChange={change => {
+          setThumbnailChange(change);
+          setErrors(previous => previous.thumbnail ? { ...previous, thumbnail: undefined } : previous);
+        }}
+      />
 
       <Field id={id('title')} label="Event name" error={errors.title}>
         <input
@@ -297,30 +450,58 @@ function FormBody({ event, today, mode = 'event' }: { event?: OrganizerEventDTO;
         </Field>
       </div>
 
-      {f.offMap ? (
-        <Field id={id('loctext')} label="Location" error={errors.locationText} hint="Shown as written. The event won't have a pin on the map.">
+      <Field id={id('locationType')} label="Location type">
+        <select
+          id={id('locationType')}
+          value={f.locationType}
+          onChange={e => {
+            set('locationType', e.target.value as EventLocationType);
+            setErrors(previous => ({ ...previous, placeKey: undefined, locationDetail: undefined, locationText: undefined, zoomUrl: undefined }));
+          }}
+        >
+          <option value="on_campus">On campus</option>
+          <option value="off_campus">Off campus</option>
+          <option value="online">Online</option>
+        </select>
+      </Field>
+      {f.locationType === 'off_campus' ? (
+        <Field id={id('locationText')} label="Street address" error={errors.locationText}>
           <input
-            id={id('loctext')}
+            id={id('locationText')}
             type="text"
             value={f.locationText}
             maxLength={200}
-            placeholder="Green Street co-op, basement"
-            aria-describedby={describedBy('locationText', true)}
+            placeholder="123 E Green St, Champaign, IL"
+            aria-invalid={!!errors.locationText}
+            aria-describedby={describedBy('locationText')}
             onChange={e => set('locationText', e.target.value)}
+          />
+        </Field>
+      ) : f.locationType === 'online' ? (
+        <Field id={id('zoomUrl')} label="Zoom link" error={errors.zoomUrl}>
+          <input
+            id={id('zoomUrl')}
+            type="url"
+            value={f.zoomUrl}
+            maxLength={2048}
+            placeholder="https://illinois.zoom.us/j/…"
+            aria-invalid={!!errors.zoomUrl}
+            aria-describedby={describedBy('zoomUrl')}
+            onChange={e => set('zoomUrl', e.target.value)}
           />
         </Field>
       ) : (
         <div className="two">
-          <Field id={id('place')} label="Campus place" error={errors.placeKey} hint="Start typing a building, hall, or quad.">
+          <Field id={id('placeKey')} label="Campus place" error={errors.placeKey} hint="Start typing a building, hall, or quad.">
             <Combobox
-              id={id('place')}
+              id={id('placeKey')}
               value={f.placeName}
               options={placeOptions}
               placeholder="Illini Union"
               invalid={!!errors.placeKey}
               describedBy={describedBy('placeKey', true)}
               onChange={v => set('placeName', v)}
-              empty={'No campus place matches. Tick "Not on the campus map" to type your own.'}
+              empty="No campus place matches."
             />
           </Field>
           <Field id={id('detail')} label="Room or spot (optional)" error={errors.locationDetail}>
@@ -328,20 +509,17 @@ function FormBody({ event, today, mode = 'event' }: { event?: OrganizerEventDTO;
           </Field>
         </div>
       )}
-      <label className="check">
-        <input type="checkbox" checked={f.offMap} onChange={e => set('offMap', e.target.checked)} /> Not on the campus map
-      </label>
 
-      <Field id={id('desc')} label="Description" error={errors.description}>
-        <textarea
-          id={id('desc')}
-          value={f.description}
-          maxLength={5000}
-          rows={5}
-          placeholder="What should people expect?"
-          onChange={e => set('description', e.target.value)}
-        />
-      </Field>
+      <SimpleEditor
+        id={id('desc')}
+        eventId={event?.id}
+        files={inlineFiles}
+        plainText={f.description}
+        html={f.descriptionHtml}
+        error={errors.descriptionHtml ?? errors.description}
+        onChange={html => set('descriptionHtml', html)}
+        onImage={(id, file) => setInlineFiles(current => ({ ...current, [id]: file }))}
+      />
 
       <label className="check">
         <input type="checkbox" checked={f.isFree} onChange={e => set('isFree', e.target.checked)} /> Free to attend

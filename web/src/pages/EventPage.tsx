@@ -3,13 +3,15 @@ import { Link, useParams } from 'react-router-dom';
 import { categoryLabel, EVENT_STATUS_LABELS, REMINDER_LABELS, REMINDERS, SOURCE_LABELS, type EventDetailDTO, type Reminder } from '@illi-knows/shared';
 import { useAuth } from '../auth/context';
 import { CampusMap } from '../components/CampusMap';
+import { EventArt } from '../components/EventArt';
 import { API_URL, ApiError } from '../lib/api';
-import { catClass, fmtLongDay, fmtMonth, fmtDayNum, fmtPrice, fmtTime, initials, locationSite, whereText } from '../lib/format';
+import { fmtLongDay, fmtMonth, fmtDayNum, fmtPrice, fmtTime, initials, locationSite, whereText } from '../lib/format';
 import { useAttendees, useEvent, usePlaces, useRsvp } from '../queries';
 import { useToast } from '../toast-context';
 import { usePageTitle } from '../lib/usePageTitle';
 import { Select } from '../components/Menu';
 import { CheckInBox } from '../components/CheckInBox';
+import { EventDescription } from '../components/EventDescription';
 
 const ICONS = {
   cal: (
@@ -37,31 +39,56 @@ const ANON_HINT = 'Anonymous RSVPs count toward the total, but your name stays o
 function Attendees({ event }: { event: EventDetailDTO }) {
   const attendees = useAttendees(event.id);
   const { me } = useAuth();
-  const shown = attendees.data?.shown ?? [];
+  const shown = attendees.data?.pages.flatMap(page => page.shown) ?? [];
   const more = Math.max(0, event.goingCount - shown.length);
   return (
-    <section style={{ gap: 12 }}>
-      <h2>Attendees ({event.goingCount})</h2>
-      {event.goingCount === 0 ? (
-        <p className="muted">Nobody has RSVPed yet. Be the first.</p>
-      ) : (
-        <div className="row" style={{ gap: 0 }}>
-          <span className="faces big">
-            {shown.map((a, i) => (
-              <span key={a.id} className={`face f${i % 5}`} title={a.name}>
-                {a.initials}
-              </span>
-            ))}
-          </span>
-          {more > 0 && <span className="more">{shown.length ? `and ${more} more` : `${more} going`}</span>}
-        </div>
-      )}
-      {event.viewer?.going && (
-        <p className="small muted">
-          {event.viewer.anonymous ? "You're counted anonymously. Other people and the host only see a number." : `You're on this list as ${me?.name ?? 'yourself'}.`}
-        </p>
-      )}
-    </section>
+    <details>
+      <summary>
+        <h2 style={{ display: 'inline' }}>Attendees ({event.goingCount})</h2>
+      </summary>
+      <div className="stack" style={{ gap: 12, marginTop: 12 }}>
+        {event.goingCount === 0 ? (
+          <p className="muted">Nobody has RSVPed yet. Be the first.</p>
+        ) : attendees.isPending ? (
+          <p role="status">Loading attendees…</p>
+        ) : attendees.isLoadingError ? (
+          <p role="alert">Couldn&apos;t load attendees. <button type="button" className="btn btn-sm" onClick={() => void attendees.refetch()}>Try again</button></p>
+        ) : (
+          <>
+            {shown.length > 0 && (
+              <ul className="attendee-list" role="list">
+                {shown.map((attendee, index) => (
+                  <li key={attendee.id} className="attendee-list-item">
+                    <span className={`face f${index % 5}`} aria-hidden="true">
+                      {attendee.initials}
+                    </span>
+                    <span>{attendee.name}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {attendees.hasNextPage && (
+              <div>
+                <button type="button" className="btn btn-sm" disabled={attendees.isFetching} onClick={() => void attendees.fetchNextPage()}>
+                  {attendees.isFetchingNextPage ? 'Loading…' : 'Show more attendees'}
+                </button>
+                {attendees.isFetchNextPageError && <p role="alert">Couldn&apos;t load more attendees. Try again.</p>}
+              </div>
+            )}
+            {!attendees.hasNextPage && more > 0 && (
+              <p className="small muted">
+                {shown.length ? `and ${more} more` : `${more} going`} <span>(names hidden)</span>
+              </p>
+            )}
+          </>
+        )}
+        {event.viewer?.going && (
+          <p className="small muted">
+            {event.viewer.anonymous ? "You're counted anonymously. Other people and the host only see a number." : `You're on this list as ${me?.name ?? 'yourself'}.`}
+          </p>
+        )}
+      </div>
+    </details>
   );
 }
 
@@ -220,6 +247,8 @@ export function EventPage() {
 
   const e = event.data;
   const site = locationSite(e);
+  const online = e.locationType === 'online';
+  const zoomUrl = online && e.viewer?.going ? e.zoomUrl : undefined;
   const copyLink = () => {
     const done = () => toast('Link copied');
     if (navigator.clipboard) navigator.clipboard.writeText(window.location.href).then(done, done);
@@ -277,42 +306,53 @@ export function EventPage() {
       </section>
       <div className="ev-layout">
         <div className="stack" style={{ gap: 32 }}>
-          <div className={`art wide ${catClass(e.category)}`}>
+          <EventArt event={e} className="wide" hidden={false}>
             <span className="catchip">{categoryLabel(e.category)}</span>
             <span className="badge" aria-hidden="true">
               <b>{fmtMonth(e.startsAt)}</b>
               <i>{fmtDayNum(e.startsAt)}</i>
             </span>
-          </div>
+          </EventArt>
           <section style={{ gap: 10 }}>
             <h2>Details</h2>
-            <p>{e.description || 'The host has not added a description yet.'}</p>
+            <EventDescription eventId={e.id} text={e.description || 'The host has not added a description yet.'} html={e.descriptionHtml} />
           </section>
           <Attendees event={e} />
-          <section style={{ gap: 12 }}>
-            <h2>Where it is</h2>
-            {e.place ? (
-              <>
-                <CampusMap places={places.data ?? []} events={[e]} showPopup={false} aspect={16 / 9} minWidth={130} />
-                <p className="maphint">{e.locationText}</p>
-              </>
-            ) : (
-              <p className="muted">
-                {site && e.source.url ? (
-                  <>
-                    {site} shows this location only to signed-in students.{' '}
-                    <a href={e.source.url} target="_blank" rel="noopener noreferrer">
-                      See it on {site}
-                    </a>
-                  </>
-                ) : (
-                  <>This event isn&apos;t on the map yet. {e.locationText || 'The host has not shared a location.'}</>
-                )}
-              </p>
-            )}
-          </section>
+          {!online && (
+            <section style={{ gap: 12 }}>
+              <h2>Where it is</h2>
+              {e.place ? (
+                <>
+                  <CampusMap places={places.data ?? []} events={[e]} showPopup={false} aspect={16 / 9} minWidth={130} />
+                  <p className="maphint">{e.locationText}</p>
+                </>
+              ) : e.locationType === 'off_campus' && e.locationText ? (
+                <p>{e.locationText}</p>
+              ) : (
+                <p className="muted">
+                  {site && e.source.url ? (
+                    <>
+                      {site} shows this location only to signed-in students.{' '}
+                      <a href={e.source.url} target="_blank" rel="noopener noreferrer">
+                        See it on {site}
+                      </a>
+                    </>
+                  ) : (
+                    <>This event isn&apos;t on the map yet. {e.locationText || 'The host has not shared a location.'}</>
+                  )}
+                </p>
+              )}
+            </section>
+          )}
         </div>
         <aside className="panel ev-side">
+          {zoomUrl ? (
+            <a className="btn btn-primary" href={zoomUrl} target="_blank" rel="noopener noreferrer">
+              Join on Zoom
+            </a>
+          ) : online && e.status === 'published' && !e.viewer?.going && Date.parse(e.endsAt) >= now ? (
+            <p className="hint">RSVP to get the Zoom link.</p>
+          ) : null}
           <div className="fact">
             {ICONS.cal}
             <span>

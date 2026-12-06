@@ -116,6 +116,18 @@ describe('GET /api/events', () => {
     expect(search.items.some(e => e.title.includes('pancake'))).toBe(true);
   });
 
+  it('tells cards which events have a banner, without sending the image', async () => {
+    const page = (await request(app).get('/api/events?limit=5')).body as Page<EventSummaryDTO>;
+    const id = page.items[0]!.id;
+    await Event.updateOne({ _id: id }, { $set: { banner: { version: 'v-test', mediaType: 'image/webp', data: Buffer.from('img') } } });
+    const after = (await request(app).get('/api/events?limit=5')).body as Page<EventSummaryDTO>;
+    const card = after.items.find(e => e.id === id)!;
+    expect(card.bannerVersion).toBe('v-test');
+    expect(JSON.stringify(card)).not.toContain('data');
+    expect(after.items.filter(e => e.id !== id).every(e => e.bannerVersion === undefined)).toBe(true);
+    await Event.updateOne({ _id: id }, { $unset: { banner: 1 } });
+  });
+
   it('rejects bad filters with a 400', async () => {
     const old = await request(app).get('/api/events?category=Food');
     expect(old.status).toBe(400);

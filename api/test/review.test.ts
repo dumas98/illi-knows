@@ -54,6 +54,27 @@ describe('Review queue', () => {
     expect(byTitle(q, 'Yoga on the quad').from).toMatch(/^Event board, /);
   });
 
+  it('filters by what needs checking, with a count for each', async () => {
+    const all = await queue();
+    expect(all.check).toBe('all');
+    expect(all.checkCounts.all).toBe(all.counts.pending);
+    const get = async (check: string) =>
+      (await request(app).get(`/api/review/queue?tab=pending&check=${check}`).set(auth('admin'))).body as ReviewQueueDTO;
+
+    const dups = await get('possible_duplicate');
+    expect(dups.items.length).toBe(all.checkCounts.possible_duplicate);
+    expect(dups.items.length).toBeGreaterThan(0);
+    expect(dups.items.every(i => i.flags.some(f => f.code === 'possible_duplicate'))).toBe(true);
+    expect(dups.items.map(i => i.title)).toContain('Open mic nite');
+
+    const clean = await get('clean');
+    expect(clean.items.every(i => i.flags.length === 0)).toBe(true);
+    expect(clean.items.map(i => i.title)).toContain('Yoga on the quad');
+    expect(clean.checkCounts).toEqual(all.checkCounts); // counts don't depend on the chosen filter
+
+    expect((await request(app).get('/api/review/queue?check=bogus').set(auth('admin'))).status).toBe(400);
+  });
+
   it('approves a listing, which makes it public', async () => {
     const item = byTitle(await queue(), 'Yoga on the quad');
     expect(await isPublic(item.id)).toBe(false);

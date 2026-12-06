@@ -27,6 +27,39 @@ const rsvp = (body: object) => request(app).put(`/api/events/${eventId}/rsvp`).s
 const going = async () => (await Event.findById(eventId).lean())!.stats!;
 
 describe('RSVP', () => {
+  it('only shares an online event’s Zoom link with attendees who have an active RSVP', async () => {
+    const zoomUrl = 'https://illinois.zoom.us/j/123?pwd=example';
+    const event = await Event.create({
+      title: 'Online study session',
+      category: 'Workshops',
+      startsAt: new Date(Date.now() + 3_600_000),
+      endsAt: new Date(Date.now() + 7_200_000),
+      host: { name: 'Study group' },
+      status: 'published',
+      location: { kind: 'online', text: 'Online', zoomUrl }
+    });
+    const url = `/api/events/${event.id}`;
+    const guest = await request(app).get(url).expect(200);
+    expect(guest.body).toMatchObject({ locationType: 'online' });
+    expect(guest.body).not.toHaveProperty('zoomUrl');
+    const before = await request(app).get(url).set(auth('student')).expect(200);
+    expect(before.body).not.toHaveProperty('zoomUrl');
+
+    const joined = await request(app).put(`${url}/rsvp`).set(auth('student')).send({ going: true, anonymous: true }).expect(200);
+    expect(joined.body).toMatchObject({ zoomUrl, viewer: { going: true, anonymous: true } });
+    const detail = await request(app).get(url).set(auth('student')).expect(200);
+    expect(detail.body).toHaveProperty('zoomUrl', zoomUrl);
+    const list = await request(app).get('/api/events?q=Online%20study%20session&limit=100').set(auth('student')).expect(200);
+    const item = (list.body.items as { id: string }[]).find(item => item.id === event.id);
+    expect(item).toBeDefined();
+    expect(item).not.toHaveProperty('zoomUrl');
+
+    const cancelled = await request(app).delete(`${url}/rsvp`).set(auth('student')).expect(200);
+    expect(cancelled.body).not.toHaveProperty('zoomUrl');
+    const after = await request(app).get(url).set(auth('student')).expect(200);
+    expect(after.body).not.toHaveProperty('zoomUrl');
+  });
+
   it('requires sign-in', async () => {
     const res = await request(app).put(`/api/events/${eventId}/rsvp`).send({ going: true });
     expect(res.status).toBe(401);

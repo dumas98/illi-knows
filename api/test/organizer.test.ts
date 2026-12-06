@@ -95,6 +95,25 @@ describe('Posting events', () => {
     expect(e.locationText).toBe('Green Street co-op basement');
   });
 
+  it.each([
+    [{ locationType: 'on_campus', placeKey: 'illini-union' }, { place: { key: 'illini-union' }, locationText: 'Illini Union, Room 210' }],
+    [{ locationType: 'off_campus', locationText: '123 E Green St' }, { place: null, locationText: '123 E Green St' }],
+    [{ locationType: 'online', zoomUrl: 'https://illinois.zoom.us/j/123?pwd=example' }, { place: null, locationText: 'Online', zoomUrl: 'https://illinois.zoom.us/j/123?pwd=example' }]
+  ] satisfies [Partial<EventInput>, object][])('saves and reloads the location %j', async (location, expected) => {
+    const created = await post(input({ ...location, submit: true }));
+    expect(created.status).toBe(201);
+    const url = `/api/organizer/events/${created.body.id}`;
+    const read = await request(app).get(url).set(auth('organizer'));
+    expect(read.body).toMatchObject({ locationType: location.locationType, ...expected });
+  });
+
+  it('allows incomplete location drafts and requires a valid Zoom link for submission', async () => {
+    const emptyOnline = { locationType: 'online' as const, placeKey: null };
+    expect((await post(input(emptyOnline))).status).toBe(201);
+    expect((await post(input({ ...emptyOnline, submit: true }))).body.error.details.zoomUrl).toBeTruthy();
+    expect((await post(input({ ...emptyOnline, zoomUrl: 'http://illinois.zoom.us/j/123' }))).body.error.details.zoomUrl).toBeTruthy();
+  });
+
   it('sends events for review under an organization you belong to', async () => {
     const tess = await User.findOne({ email: 'tess.ng@illinois.edu' });
     const radio = await Organization.findOneAndUpdate({ slug: 'campus-radio' }, { $push: { members: { user: tess!._id, role: 'editor' } } }, { returnDocument: 'after' });

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { addDaysKey, dayKey } from '../web/src/lib/format';
 import { expectAccessible, expectNoSidewaysScroll, viewAs } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
@@ -14,6 +15,7 @@ test('a guest browses every Discover view and is asked to sign in to RSVP', asyn
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Discover' }).click();
   await expect(page.getByRole('heading', { name: 'Discover events' })).toBeVisible();
   await expect(page.locator('.hcard').first()).toBeVisible();
+  await expect(page.locator('.hcard .art .catart').first()).toBeVisible(); // category drawing when there's no banner
   await expect(page).toHaveTitle('Discover events · Illi-Knows');
   await expectAccessible(page, 'Discover, list');
 
@@ -74,6 +76,7 @@ test('Tim posts an event and sees it waiting for review', async ({ page }) => {
   await expect(page.getByText('Enter an event name.')).toBeVisible();
 
   await page.getByLabel('Event name').fill(TITLE);
+  await page.getByLabel('Date', { exact: true }).fill(addDaysKey(dayKey(new Date()), 1));
   await page.getByLabel('Campus place').fill('Illini Union');
   await page.getByLabel('Room or spot (optional)').fill('Room 210');
   await page.getByLabel('Description').fill('Bring a record; we play one side each.');
@@ -95,6 +98,14 @@ test('Alex approves it, and it shows up on Discover', async ({ page }) => {
   await expect(page).toHaveURL(/\/review$/);
   await expect(page.getByRole('heading', { name: /Check it before it goes/ })).toBeVisible();
   await expectAccessible(page, 'the review queue');
+
+  // Filter by what needs checking, then back to everything.
+  const checks = page.getByRole('group', { name: 'Show listings that need' });
+  await checks.getByRole('button', { name: /^Possible duplicate \(\d+\)$/ }).click();
+  await expect(page).toHaveURL(/check=possible_duplicate/);
+  await expect(page.getByRole('article', { name: 'Open mic nite' })).toBeVisible();
+  await expect(page.getByRole('article', { name: TITLE })).toHaveCount(0);
+  await checks.getByRole('button', { name: /^All \(\d+\)$/ }).click();
 
   const listing = page.getByRole('article', { name: TITLE });
   await expect(listing).toContainText('Submitted by Tim Okafor');
