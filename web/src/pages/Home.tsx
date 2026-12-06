@@ -28,13 +28,12 @@ export function Home() {
     .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt));
   const today = all.filter(e => dayKey(e.startsAt) === dayKey(now)).length;
   const signedIn = status === 'signed-in' && me;
-  const firstName = me?.name.split(' ')[0] ?? '';
 
   return (
     <>
       <section className="lhero bleed">
         <div className="stack" style={{ gap: 22 }}>
-          <p className="kicker">{signedIn ? `Hi ${firstName} · ${fmtLongDay(now)}` : `Illi-Knows · ${fmtLongDay(now)}`}</p>
+          <p className="kicker">{signedIn ? `Hi ${signedIn.name} · ${fmtLongDay(now)}` : `Illi-Knows · ${fmtLongDay(now)}`}</p>
           <h1>
             {signedIn ? (
               <>
