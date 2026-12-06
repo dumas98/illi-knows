@@ -107,9 +107,13 @@ export function useBasemap() {
 }
 
 export function useAttendees(id: string | undefined) {
-  return useQuery({
-    queryKey: ['attendees', id],
-    queryFn: ({ signal }) => api<AttendeesDTO>(`/api/events/${id}/attendees?limit=12`, { signal }),
+  const { me } = useAuth();
+  return useInfiniteQuery({
+    queryKey: ['attendees', id, me?.id ?? null],
+    queryFn: ({ signal, pageParam }) =>
+      api<AttendeesDTO>(`/api/events/${id}/attendees${query({ limit: 20, cursor: pageParam })}`, { signal }),
+    initialPageParam: null as string | null,
+    getNextPageParam: last => last.nextCursor,
     enabled: !!id
   });
 }

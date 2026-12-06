@@ -77,6 +77,7 @@ export interface AttendeeDTO {
 export interface AttendeesDTO {
   total: number;
   shown: AttendeeDTO[];
+  nextCursor: string | null;
 }
 
 export interface MeDTO {

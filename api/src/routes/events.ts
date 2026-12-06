@@ -42,20 +42,21 @@ const CheckInBody = z
   .refine(b => b.code || b.token, { message: 'Enter the code from the door.', path: ['code'] });
 
 const AttendeesQuery = z.object({
-  limit: z.coerce.number().int().min(1).max(50).default(12)
+  limit: z.coerce.number().int().min(1).max(50).default(12),
+  cursor: z.string().max(200).optional()
 });
 
-function encodeCursor(e: { startsAt: Date; _id: Types.ObjectId }): string {
-  return Buffer.from(`${e.startsAt.getTime()}:${String(e._id)}`).toString('base64url');
+function encodeCursor(at: Date, id: Types.ObjectId): string {
+  return Buffer.from(`${at.getTime()}:${String(id)}`).toString('base64url');
 }
 
-function decodeCursor(cursor: string): { startsAt: Date; id: Types.ObjectId } {
+function decodeCursor(cursor: string): { at: Date; id: Types.ObjectId } {
   const [ms, id] = Buffer.from(cursor, 'base64url').toString('utf8').split(':');
-  const startsAt = new Date(Number(ms));
-  if (!id || Number.isNaN(startsAt.getTime()) || !Types.ObjectId.isValid(id)) {
+  const at = new Date(Number(ms));
+  if (!id || Number.isNaN(at.getTime()) || !Types.ObjectId.isValid(id)) {
     throw new HttpError(400, 'invalid_request', 'Invalid cursor.');
   }
-  return { startsAt, id: new Types.ObjectId(id) };
+  return { at, id: new Types.ObjectId(id) };
 }
 
 async function viewerRsvps(user: UserDoc | undefined, eventIds: Types.ObjectId[]): Promise<Map<string, LeanRsvp>> {
@@ -117,7 +118,7 @@ export function eventsRouter({ webUrl }: { webUrl: string }): Router {
     }
     if (q.cursor) {
       const c = decodeCursor(q.cursor);
-      filter.$or = [{ startsAt: { $gt: c.startsAt } }, { startsAt: c.startsAt, _id: { $gt: c.id } }];
+      filter.$or = [{ startsAt: { $gt: c.at } }, { startsAt: c.at, _id: { $gt: c.id } }];
     }
 
     const docs = await Event.find(filter)
@@ -130,7 +131,7 @@ export function eventsRouter({ webUrl }: { webUrl: string }): Router {
     const viewers = await viewerRsvps(currentUser(res), items.map(e => e._id));
     const body: Page<EventSummaryDTO> = {
       items: items.map(e => toEventSummary(e, toViewer(viewers.get(String(e._id))))),
-      nextCursor: docs.length > q.limit && last ? encodeCursor(last) : null
+      nextCursor: docs.length > q.limit && last ? encodeCursor(last.startsAt, last._id) : null
     };
     res.json(body);
   });
@@ -191,16 +192,24 @@ export function eventsRouter({ webUrl }: { webUrl: string }): Router {
 
   router.get('/:id/attendees', async (req, res) => {
     const id = parse(objectId, req.params.id);
-    const { limit } = parse(AttendeesQuery, req.query);
+    const { limit, cursor } = parse(AttendeesQuery, req.query);
     const e = await loadVisible(id, currentUser(res));
-    const rows = await Rsvp.find({ event: id, going: true, anonymous: false })
-      .sort({ createdAt: -1 })
-      .limit(limit)
+    const filter: Record<string, unknown> = { event: id, going: true, anonymous: false };
+    if (cursor) {
+      const { at, id: rsvpId } = decodeCursor(cursor);
+      filter.$or = [{ createdAt: { $lt: at } }, { createdAt: at, _id: { $lt: rsvpId } }];
+    }
+    const rows = await Rsvp.find(filter)
+      .sort({ createdAt: -1, _id: -1 })
+      .limit(limit + 1)
       .populate('user', 'name')
-      .lean<{ user: { _id: Types.ObjectId; name: string } | null }[]>();
+      .lean<{ _id: Types.ObjectId; createdAt: Date; user: { _id: Types.ObjectId; name: string } | null }[]>();
+    const page = rows.slice(0, limit);
+    const last = page.at(-1);
     const body: AttendeesDTO = {
       total: e.stats?.goingCount ?? 0,
-      shown: rows.flatMap(r => (r.user ? [{ id: String(r.user._id), name: r.user.name, initials: initials(r.user.name) }] : []))
+      shown: page.flatMap(r => (r.user ? [{ id: String(r.user._id), name: r.user.name, initials: initials(r.user.name) }] : [])),
+      nextCursor: rows.length > limit && last ? encodeCursor(last.createdAt, last._id) : null
     };
     res.json(body);
   });

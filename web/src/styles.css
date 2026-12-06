@@ -241,6 +241,9 @@ select:focus { border-color: var(--blue); outline: 0; box-shadow: 0 0 0 3px var(
 .face.f2 { background: var(--storm); }
 .face.f3 { background: var(--industrial); }
 .face.f4 { background: var(--storm-80); color: var(--blue); }
+.attendee-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: 10px 16px; list-style: none; margin: 0; padding: 0; }
+.attendee-list-item { display: flex; align-items: center; gap: 7px; max-width: 100%; min-width: 0; overflow-wrap: anywhere; }
+.attendee-list-item .face { width: 34px; height: 34px; flex: none; }
 .more { font-size: 14px; font-weight: 600; color: var(--storm); margin-left: 10px; }
 .nbadge { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--orange); color: var(--blue); font-size: 12px; font-weight: 800; line-height: 1; }
 .m-route { fill: none; stroke: var(--orange); stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }

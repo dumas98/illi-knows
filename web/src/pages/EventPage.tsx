@@ -37,31 +37,56 @@ const ANON_HINT = 'Anonymous RSVPs count toward the total, but your name stays o
 function Attendees({ event }: { event: EventDetailDTO }) {
   const attendees = useAttendees(event.id);
   const { me } = useAuth();
-  const shown = attendees.data?.shown ?? [];
+  const shown = attendees.data?.pages.flatMap(page => page.shown) ?? [];
   const more = Math.max(0, event.goingCount - shown.length);
   return (
-    <section style={{ gap: 12 }}>
-      <h2>Attendees ({event.goingCount})</h2>
-      {event.goingCount === 0 ? (
-        <p className="muted">Nobody has RSVPed yet. Be the first.</p>
-      ) : (
-        <div className="row" style={{ gap: 0 }}>
-          <span className="faces big">
-            {shown.map((a, i) => (
-              <span key={a.id} className={`face f${i % 5}`} title={a.name}>
-                {a.initials}
-              </span>
-            ))}
-          </span>
-          {more > 0 && <span className="more">{shown.length ? `and ${more} more` : `${more} going`}</span>}
-        </div>
-      )}
-      {event.viewer?.going && (
-        <p className="small muted">
-          {event.viewer.anonymous ? "You're counted anonymously. Other people and the host only see a number." : `You're on this list as ${me?.name ?? 'yourself'}.`}
-        </p>
-      )}
-    </section>
+    <details>
+      <summary>
+        <h2 style={{ display: 'inline' }}>Attendees ({event.goingCount})</h2>
+      </summary>
+      <div className="stack" style={{ gap: 12, marginTop: 12 }}>
+        {event.goingCount === 0 ? (
+          <p className="muted">Nobody has RSVPed yet. Be the first.</p>
+        ) : attendees.isPending ? (
+          <p role="status">Loading attendees…</p>
+        ) : attendees.isLoadingError ? (
+          <p role="alert">Couldn&apos;t load attendees. <button type="button" className="btn btn-sm" onClick={() => void attendees.refetch()}>Try again</button></p>
+        ) : (
+          <>
+            {shown.length > 0 && (
+              <ul className="attendee-list" role="list">
+                {shown.map((attendee, index) => (
+                  <li key={attendee.id} className="attendee-list-item">
+                    <span className={`face f${index % 5}`} aria-hidden="true">
+                      {attendee.initials}
+                    </span>
+                    <span>{attendee.name}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {attendees.hasNextPage && (
+              <div>
+                <button type="button" className="btn btn-sm" disabled={attendees.isFetching} onClick={() => void attendees.fetchNextPage()}>
+                  {attendees.isFetchingNextPage ? 'Loading…' : 'Show more attendees'}
+                </button>
+                {attendees.isFetchNextPageError && <p role="alert">Couldn&apos;t load more attendees. Try again.</p>}
+              </div>
+            )}
+            {!attendees.hasNextPage && more > 0 && (
+              <p className="small muted">
+                {shown.length ? `and ${more} more` : `${more} going`} <span>(names hidden)</span>
+              </p>
+            )}
+          </>
+        )}
+        {event.viewer?.going && (
+          <p className="small muted">
+            {event.viewer.anonymous ? "You're counted anonymously. Other people and the host only see a number." : `You're on this list as ${me?.name ?? 'yourself'}.`}
+          </p>
+        )}
+      </div>
+    </details>
   );
 }
 
