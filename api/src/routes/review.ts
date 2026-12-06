@@ -5,6 +5,8 @@ import {
   FEED_KINDS,
   HOLD_FLAGS,
   REVIEW_ACTIONS,
+  REVIEW_CHECKS,
+  type ReviewCheck,
   type ApproveAllResultDTO,
   type FeedQueueDTO,
   REVIEW_TABS,
@@ -100,7 +102,14 @@ async function loadItem(id: Types.ObjectId): Promise<LeanReviewEvent> {
   return e;
 }
 
-const QueueQuery = z.object({ tab: z.enum(REVIEW_TABS).default('pending') });
+const QueueQuery = z.object({ tab: z.enum(REVIEW_TABS).default('pending'), check: z.enum(REVIEW_CHECKS).default('all') });
+
+/** Narrows a tab to listings with one kind of flag, or none at all. */
+function checkFilter(check: ReviewCheck): Record<string, unknown> {
+  if (check === 'all') return {};
+  if (check === 'clean') return { 'review.flags.0': { $exists: false } };
+  return { 'review.flags.code': check };
+}
 const ReopenBody = z.object({ ids: z.array(objectId).min(1).max(1000) }).strict();
 
 /** Pending listings from one feed that "Approve all" may publish: nothing a person must check, and not over yet. */
@@ -125,10 +134,10 @@ export function reviewRouter(): Router {
   router.use(requireRole('admin'));
 
   router.get('/queue', async (req, res) => {
-    const { tab } = parse(QueueQuery, req.query);
+    const { tab, check } = parse(QueueQuery, req.query);
     const now = new Date();
-    const [docs, ...counts] = await Promise.all([
-      Event.find(tabFilter(tab, now))
+    const [docs, checkCounts, ...counts] = await Promise.all([
+      Event.find({ ...tabFilter(tab, now), ...checkFilter(check) })
         .sort(tab === 'pending' ? { startsAt: 1 } : { updatedAt: -1 })
         .limit(200)
         .populate('location.place', 'key name')
@@ -137,12 +146,15 @@ export function reviewRouter(): Router {
         .populate('review.flags.relatedEvent', 'title')
         .populate('review.history.by', 'name')
         .lean<LeanReviewEvent[]>(),
+      Promise.all(REVIEW_CHECKS.map(c => Event.countDocuments({ ...tabFilter(tab, now), ...checkFilter(c) }))),
       ...REVIEW_TABS.map(t => Event.countDocuments(tabFilter(t, now)))
     ]);
     const body: ReviewQueueDTO = {
       tab,
+      check,
       items: docs.map(e => toReviewItem(e, now)),
-      counts: Object.fromEntries(REVIEW_TABS.map((t, i) => [t, counts[i] ?? 0])) as Record<ReviewTab, number>
+      counts: Object.fromEntries(REVIEW_TABS.map((t, i) => [t, counts[i] ?? 0])) as Record<ReviewTab, number>,
+      checkCounts: Object.fromEntries(REVIEW_CHECKS.map((c, i) => [c, checkCounts[i] ?? 0])) as Record<ReviewCheck, number>
     };
     res.json(body);
   });

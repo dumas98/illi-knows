@@ -18,6 +18,7 @@ import type {
   PlannerDTO,
   ReviewDecisionInput,
   ReviewItemDTO,
+  ReviewCheck,
   ReviewQueueDTO,
   ReviewTab,
   RsvpUpdate,
@@ -252,11 +253,11 @@ export function useDeleteEvent() {
 
 const isAdmin = (roles: readonly string[] | undefined) => !!roles?.includes('admin');
 
-export function useReviewQueue(tab: ReviewTab) {
+export function useReviewQueue(tab: ReviewTab, check: ReviewCheck = 'all') {
   const { me, status } = useAuth();
   return useQuery({
-    queryKey: ['review', 'queue', tab, me?.id ?? null],
-    queryFn: ({ signal }) => api<ReviewQueueDTO>(`/api/review/queue?tab=${tab}`, { signal }),
+    queryKey: ['review', 'queue', tab, check, me?.id ?? null],
+    queryFn: ({ signal }) => api<ReviewQueueDTO>(`/api/review/queue${query({ tab, check: check === 'all' ? undefined : check })}`, { signal }),
     enabled: status === 'signed-in' && isAdmin(me?.roles),
     placeholderData: keepPreviousData
   });

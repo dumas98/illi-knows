@@ -1,4 +1,4 @@
-import type { Category, DemoPersonaKey, EventStatus, FeedKind, FlagCode, FoundVia, PlaceKind, Reminder, ReviewDecision, Role, SourceKind } from './constants.js';
+import type { Category, DemoPersonaKey, EventStatus, FeedKind, FlagCode, FoundVia, PlaceKind, Reminder, ReviewCheck, ReviewDecision, Role, SourceKind } from './constants.js';
 
 export interface ApiErrorBody {
   error: { code: string; message: string; details?: unknown };
@@ -212,8 +212,13 @@ export interface ReviewItemDTO extends OrganizerEventDTO {
 
 export interface ReviewQueueDTO {
   tab: ReviewTab;
+  /** Which checks the items were filtered by. */
+  check: ReviewCheck;
+  /** At most 200, soonest first for pending. */
   items: ReviewItemDTO[];
   counts: Record<ReviewTab, number>;
+  /** Listings in this tab for each check filter. */
+  checkCounts: Record<ReviewCheck, number>;
 }
 
 export const REVIEW_ACTIONS = ['approve', 'request_changes', 'reject', 'reopen'] as const;

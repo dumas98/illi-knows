@@ -98,6 +98,14 @@ test('Alex approves it, and it shows up on Discover', async ({ page }) => {
   await expect(page.getByRole('heading', { name: /Check it before it goes/ })).toBeVisible();
   await expectAccessible(page, 'the review queue');
 
+  // Filter by what needs checking, then back to everything.
+  const checks = page.getByRole('group', { name: 'Show listings that need' });
+  await checks.getByRole('button', { name: /^Possible duplicate \(\d+\)$/ }).click();
+  await expect(page).toHaveURL(/check=possible_duplicate/);
+  await expect(page.getByRole('article', { name: 'Open mic nite' })).toBeVisible();
+  await expect(page.getByRole('article', { name: TITLE })).toHaveCount(0);
+  await checks.getByRole('button', { name: /^All \(\d+\)$/ }).click();
+
   const listing = page.getByRole('article', { name: TITLE });
   await expect(listing).toContainText('Submitted by Tim Okafor');
   await listing.getByRole('button', { name: `Approve ${TITLE}` }).click();
