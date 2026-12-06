@@ -19,7 +19,7 @@ function VerifyEmail() {
   return (
     <div className="stack" style={{ gap: 12 }}>
       <p>
-        We sent a verification link to <strong>{firebaseUser?.email}</strong>. Click it, then come back here.
+        Check <strong>{firebaseUser?.email}</strong> for a verification link. Open it, then come back here.
       </p>
       {error && <p className="err" role="alert">{error}</p>}
       <button className="btn btn-primary" type="button" disabled={busy} onClick={() => void checkVerification()}>
@@ -27,7 +27,7 @@ function VerifyEmail() {
       </button>
       <div className="row small">
         <button className="linkbtn dark" type="button" disabled={busy} onClick={() => void resendVerification().then(() => setSent(true))}>
-          {sent ? 'Sent again' : 'Send the email again'}
+          {sent && !error ? 'Sent again' : 'Send a new link'}
         </button>
         <span aria-hidden="true">·</span>
         <button className="linkbtn dark" type="button" onClick={() => void signOut()}>
@@ -38,21 +38,35 @@ function VerifyEmail() {
   );
 }
 
-export function SignInForm({ idPrefix }: { idPrefix?: string }) {
-  const auth = useAuth();
-  const autoId = useId();
-  const p = idPrefix ?? autoId;
-  const [mode, setMode] = useState<'signin' | 'create'>('signin');
+function CompleteProfile({ id }: { id: string }) {
+  const { busy, completeRegistration, error, firebaseUser, signOut } = useAuth();
   const [name, setName] = useState('');
+  return (
+    <form className="stack" style={{ gap: 12 }} onSubmit={e => { e.preventDefault(); void completeRegistration(name); }}>
+      <p>Finish setting up your account for <strong>{firebaseUser?.email}</strong>.</p>
+      <div className="field">
+        <label htmlFor={id}>Full name</label>
+        <input id={id} type="text" autoComplete="name" maxLength={80} value={name} onChange={e => setName(e.target.value)} required />
+      </div>
+      {error && <p className="err" role="alert">{error}</p>}
+      <button className="btn btn-primary" type="submit" disabled={busy || !name.trim()}>
+        Send verification email
+      </button>
+      <button className="linkbtn dark small" type="button" disabled={busy} onClick={() => void signOut()}>
+        Use a different account
+      </button>
+    </form>
+  );
+}
+
+function EmailSignIn({ idPrefix: p }: { idPrefix: string }) {
+  const auth = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
 
-  if (auth.status === 'unverified') return <VerifyEmail />;
-
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (mode === 'create') void auth.createAccount(name, email, password);
-    else void auth.signInWithEmail(email, password);
+    if (!auth.busy && email.trim() && password) void auth.continueWithEmail(email, password);
   };
 
   return (
@@ -62,12 +76,6 @@ export function SignInForm({ idPrefix }: { idPrefix?: string }) {
         Continue with Illinois Google account
       </button>
       <p className="or">or use your email</p>
-      {mode === 'create' && (
-        <div className="field">
-          <label htmlFor={`${p}-name`}>Your name</label>
-          <input id={`${p}-name`} type="text" autoComplete="name" value={name} onChange={e => setName(e.target.value)} />
-        </div>
-      )}
       <div className="field">
         <label htmlFor={`${p}-email`}>Campus email</label>
         <input
@@ -84,7 +92,7 @@ export function SignInForm({ idPrefix }: { idPrefix?: string }) {
         <input
           id={`${p}-password`}
           type="password"
-          autoComplete={mode === 'create' ? 'new-password' : 'current-password'}
+          autoComplete="current-password"
           value={password}
           onChange={e => setPassword(e.target.value)}
         />
@@ -94,22 +102,20 @@ export function SignInForm({ idPrefix }: { idPrefix?: string }) {
           {auth.error}
         </p>
       )}
-      <button className="btn" type="submit" disabled={auth.busy || !email || !password}>
-        {mode === 'create' ? 'Create account' : 'Sign in'}
+      <button className="btn" type="submit" disabled={auth.busy || !email.trim() || !password}>
+        Continue
       </button>
       <p className="small">
-        {mode === 'create' ? 'Already have an account? ' : 'New here? '}
-        <button
-          className="linkbtn dark"
-          type="button"
-          onClick={() => {
-            auth.clearError();
-            setMode(mode === 'create' ? 'signin' : 'create');
-          }}
-        >
-          {mode === 'create' ? 'Sign in' : 'Create an account'}
-        </button>
+        New here? We’ll create an account and ask you to verify your campus email.
       </p>
     </form>
   );
+}
+
+export function SignInForm({ idPrefix }: { idPrefix?: string }) {
+  const { needsProfile, status } = useAuth();
+  const autoId = useId();
+  const p = idPrefix ?? autoId;
+  if (status === 'unverified') return needsProfile ? <CompleteProfile id={`${p}-name`} /> : <VerifyEmail />;
+  return <EmailSignIn idPrefix={p} />;
 }
