@@ -86,6 +86,7 @@ export function toEventSummary(e: LeanEvent, viewer: ViewerRsvpDTO | null = null
   return {
     id: String(e._id),
     title: e.title,
+    ...(e.banner?.version ? { bannerVersion: e.banner.version } : {}),
     category: e.category as Category,
     startsAt: e.startsAt.toISOString(),
     endsAt: e.endsAt.toISOString(),
@@ -110,7 +111,6 @@ export function toEventDetail(e: LeanEvent, viewer: ViewerRsvpDTO | null = null,
   const zoomUrl = e.status === 'published' && viewer?.going && e.location?.kind === 'online' ? e.location.zoomUrl : undefined;
   return {
     ...toEventSummary(e, viewer),
-    ...(e.banner?.version ? { bannerVersion: e.banner.version } : {}),
     ...(zoomUrl ? { zoomUrl } : {}),
     description: e.description ?? '',
     ...(e.descriptionHtml ? { descriptionHtml: e.descriptionHtml } : {}),

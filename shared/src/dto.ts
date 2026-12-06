@@ -39,6 +39,7 @@ export type EventLocationType = (typeof EVENT_LOCATION_TYPES)[number];
 export interface EventSummaryDTO {
   id: string;
   title: string;
+  bannerVersion?: string;
   category: Category;
   startsAt: string;
   endsAt: string;
@@ -57,7 +58,6 @@ export interface EventSummaryDTO {
 }
 
 export interface EventDetailDTO extends EventSummaryDTO {
-  bannerVersion?: string;
   /** Available to attendees with an active RSVP. */
   zoomUrl?: string;
   description: string;
@@ -159,7 +159,6 @@ export interface EventInput {
 }
 
 export interface OrganizerEventDTO extends EventSummaryDTO {
-  bannerVersion?: string;
   zoomUrl?: string;
   status: EventStatus;
   description: string;

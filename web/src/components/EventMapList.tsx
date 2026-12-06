@@ -1,8 +1,9 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { categoryLabel, type EventSummaryDTO, type PlaceDTO } from '@illi-knows/shared';
-import { catClass, fmtDay, fmtPrice, fmtTime, whereText } from '../lib/format';
+import { fmtDay, fmtPrice, fmtTime, whereText } from '../lib/format';
 import { CampusMap } from './CampusMap';
+import { EventCardArt } from './EventCardArt';
 
 function EventRow({ event, n, on, onHover, foot }: { event: EventSummaryDTO; n: number; on: boolean; onHover: (id: string | null) => void; foot?: (e: EventSummaryDTO) => ReactNode }) {
   return (
@@ -17,7 +18,7 @@ function EventRow({ event, n, on, onHover, foot }: { event: EventSummaryDTO; n: 
       <span className="mnum" aria-hidden="true">
         {n}
       </span>
-      <div className={`art sm ${catClass(event.category)}`} aria-hidden="true" />
+      <EventCardArt event={event} compact />
       <div className="hbody">
         <span className="when">
           {fmtDay(event.startsAt)} · {fmtTime(event.startsAt)}
