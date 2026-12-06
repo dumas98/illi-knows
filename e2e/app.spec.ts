@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { addDaysKey, dayKey } from '../web/src/lib/format';
 import { expectAccessible, expectNoSidewaysScroll, viewAs } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
@@ -74,6 +75,7 @@ test('Tim posts an event and sees it waiting for review', async ({ page }) => {
   await expect(page.getByText('Enter an event name.')).toBeVisible();
 
   await page.getByLabel('Event name').fill(TITLE);
+  await page.getByLabel('Date', { exact: true }).fill(addDaysKey(dayKey(new Date()), 1));
   await page.getByLabel('Campus place').fill('Illini Union');
   await page.getByLabel('Room or spot (optional)').fill('Room 210');
   await page.getByLabel('Description').fill('Bring a record; we play one side each.');
