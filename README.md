@@ -10,12 +10,38 @@ Requires Node 24.
 
 ```bash
 npm install
-cp api/.env.example api/.env          # set MONGODB_URI and FIREBASE_PROJECT_ID
-cp web/.env.example web/.env.local    # paste the Firebase web config
+cp web/.env.example web/.env.local
+```
+
+### Quick start
+
+An in-memory database with a fake semester. Use **View as** to act as Denise, Tim, or Alex.
+
+```bash
+npm run e2e:api -w @illi-knows/api
+```
+
+In a second terminal, then open http://localhost:5173:
+
+```bash
+API_PROXY=http://localhost:4100 npm run dev:web             # Mac/Linux
+$env:API_PROXY='http://localhost:4100'; npm run dev:web     # Windows (PowerShell)
+```
+
+### Full setup
+
+A saved database and real sign-in through the Firebase Auth emulator. Needs Docker Desktop running.
+
+```bash
+cp api/.env.example api/.env
+docker run -d --name illi-knows-mongo -p 27017:27017 mongo    # next time: docker start illi-knows-mongo
 npm run seed                          # fills the dev database with a fake semester
+npm run emulators                     # leave running; the rest go in other terminals
 npm run dev:api                       # http://localhost:4000/api/health
 npm run dev:web                       # http://localhost:5173
 ```
+
+To sign in, choose **Google**, then **Add new account**, with any `@illinois.edu` address.
 
 | Command | What it does |
 |---|---|
