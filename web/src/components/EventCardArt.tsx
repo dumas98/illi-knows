@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { EventSummaryDTO } from '@illi-knows/shared';
-import { catClass } from '../lib/format';
+import { cardImage, catClass, type CardImageFields } from '../lib/format';
 import { useEventArtwork, useImageSource } from '../queries';
 import { CategoryArt } from './CategoryArt';
 
@@ -9,19 +9,21 @@ export function EventCardArt({
   compact = false,
   children
 }: {
-  event: Pick<EventSummaryDTO, 'id' | 'category' | 'thumbnailVersion'>;
+  event: Pick<EventSummaryDTO, 'id' | 'category'> & CardImageFields;
   compact?: boolean;
   children?: ReactNode;
 }) {
-  const { id, category, thumbnailVersion } = event;
+  const { id, category } = event;
+  const image = cardImage(event);
+  const version = image?.version;
   const artRef = useRef<HTMLDivElement>(null);
   const [nearViewport, setNearViewport] = useState(() => typeof IntersectionObserver === 'undefined');
-  const thumbnail = useEventArtwork(id, nearViewport ? thumbnailVersion : undefined, 'thumbnail');
+  const thumbnail = useEventArtwork(id, nearViewport ? version : undefined, image?.kind ?? 'thumbnail');
   const thumbnailRef = useImageSource(thumbnail.data);
 
   useEffect(() => {
     const art = artRef.current;
-    if (!thumbnailVersion || nearViewport || !art) return;
+    if (!version || nearViewport || !art) return;
     const observer = new IntersectionObserver(entries => {
       if (entries.some(entry => entry.isIntersecting)) {
         setNearViewport(true);
@@ -30,7 +32,7 @@ export function EventCardArt({
     }, { rootMargin: '150px' });
     observer.observe(art);
     return () => observer.disconnect();
-  }, [thumbnailVersion, nearViewport]);
+  }, [version, nearViewport]);
 
   return (
     <div ref={artRef} className={`art event-card-art${compact ? ' sm' : ''} ${thumbnail.data ? 'has-thumbnail' : catClass(category)}`}>

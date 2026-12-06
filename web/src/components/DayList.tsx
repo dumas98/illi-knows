@@ -1,16 +1,16 @@
 import { Link } from 'react-router-dom';
 import { categoryLabel, type EventSummaryDTO } from '@illi-knows/shared';
-import { catClass, dayKey, fmtDay, fmtDayNum, fmtLongDay, fmtMonth, fmtPrice, fmtTime, relativeDay, whereText } from '../lib/format';
+import { cardImage, catClass, dayKey, fmtDay, fmtDayNum, fmtLongDay, fmtMonth, fmtPrice, fmtTime, relativeDay, whereText } from '../lib/format';
 import { EventCardArt } from './EventCardArt';
 
 function EventCard({ event }: { event: EventSummaryDTO }) {
   const sameDay = dayKey(event.startsAt) === dayKey(event.endsAt);
-  const hasThumbnail = !!event.thumbnailVersion;
+  const hasImage = !!cardImage(event);
   const category = categoryLabel(event.category);
   return (
     <Link className={`hcard ${catClass(event.category)}`} to={`/events/${event.id}`}>
       <EventCardArt event={event}>
-        {!hasThumbnail && (
+        {!hasImage && (
           <>
             <span className="catchip">{category}</span>
             <span className="badge" aria-hidden="true">
@@ -22,7 +22,7 @@ function EventCard({ event }: { event: EventSummaryDTO }) {
       </EventCardArt>
       <div className="hbody">
         <span className="when">
-          {hasThumbnail && `${fmtDay(event.startsAt)} · `}
+          {hasImage && `${fmtDay(event.startsAt)} · `}
           {fmtTime(event.startsAt)}
           {sameDay && ` to ${fmtTime(event.endsAt)}`}
         </span>
@@ -35,7 +35,7 @@ function EventCard({ event }: { event: EventSummaryDTO }) {
           <span aria-hidden="true">·</span>
           <span>{fmtPrice(event.price)}</span>
           {event.freeFood && <span className="foodtag">Free food</span>}
-          {hasThumbnail && <span className="catchip">{category}</span>}
+          {hasImage && <span className="catchip">{category}</span>}
           {event.viewer?.going && <span className="going">{event.viewer.anonymous ? 'Going anonymously' : 'Going'}</span>}
         </span>
       </div>

@@ -5,7 +5,7 @@ import { Bars } from '../components/Bars';
 import { CampusMap } from '../components/CampusMap';
 import { EventCardArt } from '../components/EventCardArt';
 import { LoadState } from '../components/LoadState';
-import { catClass, dayKey, fmtDay, fmtDayNum, fmtLongDay, fmtMonth, fmtPrice, fmtTime, relativeDay, whereText } from '../lib/format';
+import { cardImage, catClass, dayKey, fmtDay, fmtDayNum, fmtLongDay, fmtMonth, fmtPrice, fmtTime, relativeDay, whereText } from '../lib/format';
 import { usePlaces, usePlanner, useRsvp } from '../queries';
 import { useToast } from '../toast-context';
 import { usePageTitle } from '../lib/usePageTitle';
@@ -98,12 +98,12 @@ function ComingUp({ events }: { events: EventSummaryDTO[] }) {
 }
 
 function Suggestion({ event }: { event: EventSummaryDTO }) {
-  const hasThumbnail = !!event.thumbnailVersion;
+  const hasImage = !!cardImage(event);
   const category = categoryLabel(event.category);
   return (
     <Link className={`card ${catClass(event.category)}`} to={`/events/${event.id}`}>
       <EventCardArt event={event}>
-        {!hasThumbnail && (
+        {!hasImage && (
           <>
             <span className="catchip">{category}</span>
             <span className="badge" aria-hidden="true">
@@ -123,7 +123,7 @@ function Suggestion({ event }: { event: EventSummaryDTO }) {
         </span>
         <span className="foot">
           <span>{event.goingCount} going · {fmtPrice(event.price)}</span>
-          {hasThumbnail && <span className="catchip">{category}</span>}
+          {hasImage && <span className="catchip">{category}</span>}
         </span>
       </div>
     </Link>
