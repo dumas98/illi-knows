@@ -20,6 +20,11 @@ const ReviewEntrySchema = new Schema(
   { _id: false }
 );
 
+const DescriptionImageSchema = new Schema(
+  { id: { type: String, required: true }, data: { type: Buffer, select: false, required: true } },
+  { _id: false }
+);
+
 const EventSchema = new Schema(
   {
     title: { type: String, required: true, trim: true, maxlength: 120 },
@@ -29,6 +34,8 @@ const EventSchema = new Schema(
       data: { type: Buffer, select: false }
     },
     description: { type: String, trim: true, maxlength: 5000, default: '' },
+    descriptionHtml: { type: String, maxlength: 30_000 },
+    descriptionImages: { type: [DescriptionImageSchema], default: undefined },
     category: { type: String, enum: CATEGORIES, required: true },
     startsAt: { type: Date, required: true },
     endsAt: {

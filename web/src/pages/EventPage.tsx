@@ -10,6 +10,7 @@ import { useToast } from '../toast-context';
 import { usePageTitle } from '../lib/usePageTitle';
 import { Select } from '../components/Menu';
 import { CheckInBox } from '../components/CheckInBox';
+import { EventDescription } from '../components/EventDescription';
 
 const ICONS = {
   cal: (
@@ -316,7 +317,7 @@ export function EventPage() {
           </div>
           <section style={{ gap: 10 }}>
             <h2>Details</h2>
-            <p>{e.description || 'The host has not added a description yet.'}</p>
+            <EventDescription eventId={e.id} text={e.description || 'The host has not added a description yet.'} html={e.descriptionHtml} />
           </section>
           <Attendees event={e} />
           {!online && (

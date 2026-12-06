@@ -18,6 +18,7 @@ export function toOrganizerEvent(e: LeanOrganizerEvent, now = new Date()): Organ
     ...(e.location?.kind === 'online' && e.location.zoomUrl ? { zoomUrl: e.location.zoomUrl } : {}),
     status,
     description: e.description ?? '',
+    ...(e.descriptionHtml ? { descriptionHtml: e.descriptionHtml } : {}),
     ended,
     reviewNote: status === 'changes_requested' || status === 'rejected' ? (e.review?.note ?? null) : null,
     stats: {

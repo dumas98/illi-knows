@@ -25,6 +25,7 @@ export interface LeanEvent {
   banner?: { version?: string | null } | null;
   title: string;
   description?: string | null;
+  descriptionHtml?: string | null;
   category: string;
   startsAt: Date;
   endsAt: Date;
@@ -112,6 +113,7 @@ export function toEventDetail(e: LeanEvent, viewer: ViewerRsvpDTO | null = null,
     ...(e.banner?.version ? { bannerVersion: e.banner.version } : {}),
     ...(zoomUrl ? { zoomUrl } : {}),
     description: e.description ?? '',
+    ...(e.descriptionHtml ? { descriptionHtml: e.descriptionHtml } : {}),
     status: e.status as EventStatus,
     publishedAt: e.publishedAt ? e.publishedAt.toISOString() : null,
     checkIn: (() => {

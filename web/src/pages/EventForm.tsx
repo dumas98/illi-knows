@@ -9,10 +9,12 @@ import { useToast } from '../toast-context';
 import { usePageTitle } from '../lib/usePageTitle';
 import { SignInToOrganize, StatusPill } from './Organize';
 import { Combobox, Select } from '../components/Menu';
+import { SimpleEditor } from '../components/simple-editor/SimpleEditor';
 
 interface FormState {
   title: string;
   description: string;
+  descriptionHtml?: string;
   category: Category;
   date: string;
   startTime: string;
@@ -77,6 +79,7 @@ function initialState(e: OrganizerEventDTO | undefined, defaultOrg: string, toda
   return {
     title: e.title,
     description: e.description,
+    descriptionHtml: e.descriptionHtml,
     category: e.category,
     date: dayKey(e.startsAt),
     startTime: hhmm(e.startsAt),
@@ -226,6 +229,7 @@ function FormBody({ event, today, mode = 'event' }: { event?: OrganizerEventDTO;
   const [f, setF] = useState<FormState>(() => initialState(event, me?.organizations[0]?.id ?? '', today));
   const [errors, setErrors] = useState<Errors>({});
   const [banner, setBanner] = useState<File>();
+  const [inlineFiles, setInlineFiles] = useState<Record<string, File>>({});
   const set = <K extends keyof FormState>(k: K, v: FormState[K]) => setF(prev => ({ ...prev, [k]: v }));
 
   const live = event?.status === 'published';
@@ -262,6 +266,7 @@ function FormBody({ event, today, mode = 'event' }: { event?: OrganizerEventDTO;
     const input: EventInput = {
       title: f.title,
       description: f.description,
+      ...(f.descriptionHtml !== undefined ? { descriptionHtml: f.descriptionHtml } : {}),
       category: f.category,
       date: f.date,
       startTime: f.startTime,
@@ -279,6 +284,8 @@ function FormBody({ event, today, mode = 'event' }: { event?: OrganizerEventDTO;
       submit: sendForReview,
       checkIn: f.checkIn
     };
+    // Keep removed files available for undo, but send only images still in the editor.
+    const descriptionImages = Object.entries(inlineFiles).filter(([id]) => input.descriptionHtml?.includes(`data-image-id="${id}"`));
     setErrors({});
     const onError = (err: Error) => {
       if (err instanceof ApiError && banner && ['invalid_banner', 'payload_too_large'].includes(err.code)) {
@@ -290,7 +297,7 @@ function FormBody({ event, today, mode = 'event' }: { event?: OrganizerEventDTO;
     if (tip) {
       const { organizationId: _org, submit: _submit, checkIn: _checkIn, ...rest } = input;
       const tipInput: TipInput = { ...rest, hostName: f.hostName };
-      addTip.mutate({ input: tipInput, banner }, {
+      addTip.mutate({ input: tipInput, banner, descriptionImages }, {
         onSuccess: saved => {
           toast(`${saved.title} added to the review queue`);
           navigate('/review');
@@ -299,7 +306,7 @@ function FormBody({ event, today, mode = 'event' }: { event?: OrganizerEventDTO;
       });
       return;
     }
-    save.mutate({ input, banner }, {
+    save.mutate({ input, banner, descriptionImages }, {
       onSuccess: saved => {
         toast(saved.status === 'in_review' ? `${saved.title} sent for review` : `${saved.title} saved as a draft`);
         navigate('/organize');
@@ -473,16 +480,16 @@ function FormBody({ event, today, mode = 'event' }: { event?: OrganizerEventDTO;
         </div>
       )}
 
-      <Field id={id('desc')} label="Description" error={errors.description}>
-        <textarea
-          id={id('desc')}
-          value={f.description}
-          maxLength={5000}
-          rows={5}
-          placeholder="What should people expect?"
-          onChange={e => set('description', e.target.value)}
-        />
-      </Field>
+      <SimpleEditor
+        id={id('desc')}
+        eventId={event?.id}
+        files={inlineFiles}
+        plainText={f.description}
+        html={f.descriptionHtml}
+        error={errors.descriptionHtml ?? errors.description}
+        onChange={html => set('descriptionHtml', html)}
+        onImage={(id, file) => setInlineFiles(current => ({ ...current, [id]: file }))}
+      />
 
       <label className="check">
         <input type="checkbox" checked={f.isFree} onChange={e => set('isFree', e.target.checked)} /> Free to attend

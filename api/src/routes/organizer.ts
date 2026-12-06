@@ -7,7 +7,7 @@ import { HttpError, notFound, unauthorized } from '../lib/errors.js';
 import { toOrganizerEvent, type LeanOrganizerEvent } from '../lib/organizerEvent.js';
 import { objectId, parse } from '../lib/validate.js';
 import { Event, Organization, Rsvp, User, type UserDoc } from '../models/index.js';
-import { eventWithBanner, makeBanner, readBanner, readEventUpload } from '../services/bannerImage.js';
+import { eventWithImages, makeBanner, prepareDescriptionImages, readBanner, readEventUpload } from '../services/bannerImage.js';
 import { checkInKeys, checkInWindow, qrToken } from '../services/checkin.js';
 import { EventBody, rescheduleReminders, toFields } from '../services/eventInput.js';
 
@@ -80,14 +80,16 @@ export function organizerRouter({ webUrl }: { webUrl: string }): Router {
 
   router.post('/events', readEventUpload, async (req, res) => {
     const user = me(res);
-    const { fields: input, image } = await eventWithBanner(req);
+    const { fields: input, image, descriptionFiles } = await eventWithImages(req);
     const body = parse(EventBody, input);
     const now = new Date();
     const { flags, ...fields } = await toFields(user, body, now);
     const status: EventStatus = body.submit ? 'in_review' : 'draft';
     const banner = image ? await makeBanner(Buffer.from(await image.arrayBuffer())) : undefined;
+    const descriptionImages = await prepareDescriptionImages(fields.descriptionHtml, descriptionFiles);
     const created = await Event.create({
       ...fields,
+      descriptionImages,
       ...(banner ? { banner } : {}),
       createdBy: user._id,
       source: { kind: 'organizer' },
@@ -105,23 +107,25 @@ export function organizerRouter({ webUrl }: { webUrl: string }): Router {
     const existing = await loadManaged(user, id);
     const now = new Date();
     requireEditable(existing, now);
-    const { fields: input, image } = await eventWithBanner(req);
+    const { fields: input, image, descriptionFiles } = await eventWithImages(req);
     const body = parse(EventBody, input);
     // Live or waiting events always go back to review; drafts and returned events can stay as they are.
     const submit = body.submit || existing.status === 'published' || existing.status === 'in_review';
     const { flags, ...fields } = await toFields(user, { ...body, submit }, now);
     const status: EventStatus = submit ? 'in_review' : (existing.status as EventStatus);
     const banner = image ? await makeBanner(Buffer.from(await image.arrayBuffer())) : undefined;
+    const descriptionImages = await prepareDescriptionImages(fields.descriptionHtml, descriptionFiles, id);
     const update: Record<string, unknown> = {
       // Hosting as yourself makes you the owner, so you keep access once the organization is removed.
-      $set: { ...fields, ...(banner ? { banner } : {}), status, 'review.flags': flags, ...(fields.host.organization ? {} : { createdBy: user._id }) },
+      $set: { ...fields, descriptionImages, ...(banner ? { banner } : {}), status, 'review.flags': flags, ...(fields.host.organization ? {} : { createdBy: user._id }) },
       ...(submit ? { $push: { 'review.history': { decision: 'submitted', by: user._id, at: now } } } : {})
     };
-    const filter = banner
+    const uploading = !!banner || descriptionFiles.size > 0;
+    const filter = uploading
       ? { _id: id, status: existing.status as EventStatus, endsAt: { $gte: new Date() }, ...(await scopeFor(user)) }
       : { _id: id };
     const result = await Event.updateOne(filter, update, { runValidators: true });
-    if (banner && !result.matchedCount) {
+    if (uploading && !result.matchedCount) {
       throw new HttpError(409, 'event_changed', 'This event changed while saving. Reload and try again.');
     }
     if (body.checkIn !== undefined && body.checkIn !== !!existing.checkIn?.enabled) await setCheckIn(id, body.checkIn);

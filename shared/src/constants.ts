@@ -1,5 +1,6 @@
 export const CAMPUS_TIMEZONE = 'America/Chicago';
 export const CAMPUS_EMAIL_DOMAIN = 'illinois.edu';
+export const DESCRIPTION_IMAGE_LIMIT = 3;
 
 export const ROLES = ['student', 'organizer', 'admin'] as const;
 export type Role = (typeof ROLES)[number];

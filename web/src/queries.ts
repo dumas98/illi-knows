@@ -25,7 +25,7 @@ import type {
   TipInput
 } from '@illi-knows/shared';
 import { useAuth } from './auth/context';
-import { api, loadEventBanner, query, saveEventWithBanner } from './lib/api';
+import { api, loadDescriptionImage, loadEventBanner, query, saveEventWithImages } from './lib/api';
 
 export function usePlaces() {
   return useQuery({
@@ -101,6 +101,16 @@ export function useEventBanner(id: string | undefined, version: string | undefin
     queryKey: ['event-banner', id, version, me?.id ?? null],
     queryFn: ({ signal }) => loadEventBanner(id!, signal),
     enabled: !!id && !!version,
+    retry: false
+  });
+}
+
+export function useDescriptionImage(eventId: string | undefined, imageId: string, staged?: File) {
+  const { me } = useAuth();
+  return useQuery({
+    queryKey: ['description-image', eventId, imageId, me?.id ?? null],
+    queryFn: ({ signal }) => loadDescriptionImage(eventId!, imageId, signal),
+    enabled: !!eventId && !!imageId && !staged,
     retry: false
   });
 }
@@ -203,13 +213,15 @@ function invalidateAfterOrganizerChange(qc: ReturnType<typeof useQueryClient>) {
   for (const key of ['organizer', 'events', 'event', 'planner', 'me']) void qc.invalidateQueries({ queryKey: [key] });
 }
 
+type EventFiles = { banner?: File; descriptionImages: [string, File][] };
+
 export function useSaveEvent(id?: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ input, banner }: { input: EventInput; banner?: File }) => {
+    mutationFn: ({ input, banner, descriptionImages }: { input: EventInput } & EventFiles) => {
       const path = id ? `/api/organizer/events/${id}` : '/api/organizer/events';
       const method = id ? 'PUT' : 'POST';
-      if (banner) return saveEventWithBanner<OrganizerEventDTO>(path, method, input, banner);
+      if (banner || descriptionImages.length) return saveEventWithImages<OrganizerEventDTO>(path, method, input, banner, descriptionImages);
       return api<OrganizerEventDTO>(path, { method, body: input });
     },
     onSuccess: () => invalidateAfterOrganizerChange(qc)
@@ -306,9 +318,9 @@ export function useBulkReopen() {
 export function useAddTip() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ input, banner }: { input: TipInput; banner?: File }) => {
+    mutationFn: ({ input, banner, descriptionImages }: { input: TipInput } & EventFiles) => {
       const path = '/api/review/tips';
-      if (banner) return saveEventWithBanner<ReviewItemDTO>(path, 'POST', input, banner);
+      if (banner || descriptionImages.length) return saveEventWithImages<ReviewItemDTO>(path, 'POST', input, banner, descriptionImages);
       return api<ReviewItemDTO>(path, { method: 'POST', body: input });
     },
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['review'] })

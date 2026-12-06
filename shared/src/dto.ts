@@ -61,6 +61,7 @@ export interface EventDetailDTO extends EventSummaryDTO {
   /** Available to attendees with an active RSVP. */
   zoomUrl?: string;
   description: string;
+  descriptionHtml?: string;
   status: EventStatus;
   publishedAt: string | null;
   /** Door check-in, when the organizer turned it on. */
@@ -127,6 +128,8 @@ export interface PlannerDTO {
 export interface EventInput {
   title: string;
   description: string;
+  /** Optional rich text. The API sanitizes it and derives the plain-text description. */
+  descriptionHtml?: string;
   category: Category;
   /** YYYY-MM-DD */
   date: string;
@@ -160,6 +163,7 @@ export interface OrganizerEventDTO extends EventSummaryDTO {
   zoomUrl?: string;
   status: EventStatus;
   description: string;
+  descriptionHtml?: string;
   /** The event has ended. */
   ended: boolean;
   /** The reviewer's latest note, shown when changes are requested. */

@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { CATEGORIES, FOUND_VIA, REMINDERS, SOURCE_KINDS, type AttendeesDTO, type EventDetailDTO, type EventSummaryDTO, type Page } from '@illi-knows/shared';
 import { currentUser, requireUser } from '../auth/middleware.js';
 import { HttpError, notFound, unauthorized } from '../lib/errors.js';
+import { DESCRIPTION_IMAGE_ID } from '../lib/eventDescription.js';
 import { toIcs } from '../lib/ics.js';
 import { toEventDetail, toEventSummary, toViewer, type LeanEvent, type LeanRsvp } from '../lib/serialize.js';
 import { objectId, parse } from '../lib/validate.js';
@@ -159,6 +160,20 @@ export function eventsRouter({ webUrl }: { webUrl: string }): Router {
     // A previously public image must stop being available when its event goes back to review.
     res.set('Cache-Control', 'private, no-store');
     res.type('image/webp').send(Buffer.from(e.banner.data));
+  });
+
+  router.get('/:id/description-images/:imageId', async (req, res) => {
+    const id = parse(objectId, req.params.id);
+    const { imageId } = req.params;
+    if (!DESCRIPTION_IMAGE_ID.test(imageId)) throw notFound('Image not found.');
+    const event = await Event.findOne({ _id: id, 'descriptionImages.id': imageId }).select('+descriptionImages.data');
+    if (!event || (event.status !== 'published' && !(await canManage(currentUser(res), event)))) {
+      throw notFound('Image not found.');
+    }
+    const image = event.descriptionImages?.find(item => item.id === imageId);
+    if (!image?.data) throw notFound('Image not found.');
+    res.set('Cache-Control', 'private, no-store');
+    res.type('image/webp').send(Buffer.from(image.data));
   });
 
   router.post('/:id/checkin', requireUser, async (req, res) => {

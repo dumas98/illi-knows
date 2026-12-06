@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { categoryLabel, REVIEW_TAB_LABELS, REVIEW_TABS, type EventSummaryDTO, type FeedQueueDTO, type ReviewAction, type ReviewItemDTO, type ReviewTab, type SourceSummaryDTO } from '@illi-knows/shared';
 import { useAuth } from '../auth/context';
 import { EventMapList } from '../components/EventMapList';
+import { EventDescription } from '../components/EventDescription';
 import { LoadState } from '../components/LoadState';
 import { catClass, fmtDay, fmtDayNum, fmtMonth, fmtTime, timeAgo, whereText } from '../lib/format';
 import { useApproveAll, useBulkReopen, useFeedQueue, usePlaces, useReviewDecision, useReviewQueue, useSources } from '../queries';
@@ -245,10 +246,14 @@ function QueueRow({ item }: { item: ReviewItemDTO }) {
         <div className="row" style={{ gap: 6 }}>
           <Flags item={item} />
         </div>
-        {(item.description || item.lastDecision?.note) && (
+        {(item.description || item.descriptionHtml || item.lastDecision?.note) && (
           <details className="qdetails">
             <summary>Details</summary>
-            {item.description && <p className="small">{item.description}</p>}
+            {(item.description || item.descriptionHtml) && (
+              <div className="small">
+                <EventDescription eventId={item.id} text={item.description} html={item.descriptionHtml} />
+              </div>
+            )}
             {item.lastDecision?.note && (
               <p className="small muted">
                 Note from {item.lastDecision.by ?? 'a reviewer'}: {item.lastDecision.note}

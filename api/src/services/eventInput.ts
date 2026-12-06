@@ -2,6 +2,7 @@ import type { Types } from 'mongoose';
 import { z } from 'zod';
 import { CATEGORIES, EVENT_LOCATION_TYPES, REMINDERS } from '@illi-knows/shared';
 import { HttpError } from '../lib/errors.js';
+import { cleanEventDescription, DESCRIPTION_HTML_LIMIT, DESCRIPTION_LIMIT } from '../lib/eventDescription.js';
 import { campusTime, type DateParts } from '../lib/time.js';
 import { objectId } from '../lib/validate.js';
 import { Organization, Place, Rsvp, type UserDoc } from '../models/index.js';
@@ -13,7 +14,8 @@ const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use a time like 19:0
 export const EventBody = z
   .object({
     title: z.string().trim().min(1, 'Enter an event name.').max(120, 'Keep the name under 120 characters.'),
-    description: z.string().trim().max(5000, 'Keep the description under 5,000 characters.').default(''),
+    description: z.string().trim().max(DESCRIPTION_LIMIT, 'Keep the description under 5,000 characters.').default(''),
+    descriptionHtml: z.string().max(DESCRIPTION_HTML_LIMIT, 'Use less formatting in the description.').optional(),
     category: z.enum(CATEGORIES, 'Pick a category.'),
     date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Pick a date.'),
     startTime: time,
@@ -95,9 +97,19 @@ export async function toFields(user: UserDoc, body: FormBody, now: Date, opts: {
 
   if (!body.isFree && !body.priceDollars) throw fieldError('priceDollars', 'Enter a price, or mark the event as free.');
 
+  const description = body.descriptionHtml === undefined
+    ? { description: body.description, descriptionHtml: null }
+    : cleanEventDescription(body.descriptionHtml);
+  if (description.description.length > DESCRIPTION_LIMIT) {
+    throw fieldError('description', 'Keep the description under 5,000 characters.');
+  }
+  if (description.descriptionHtml && description.descriptionHtml.length > DESCRIPTION_HTML_LIMIT) {
+    throw fieldError('descriptionHtml', 'Use less formatting in the description.');
+  }
+
   return {
     title: body.title,
-    description: body.description,
+    ...description,
     category: body.category,
     startsAt,
     endsAt,
