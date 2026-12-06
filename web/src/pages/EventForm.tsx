@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { CATEGORIES, CATEGORY_HINTS, CATEGORY_LABELS, type Category, type PlaceKind, type EventInput, type OrganizerEventDTO, type PlaceDTO, type TipInput } from '@illi-knows/shared';
 import { useAuth } from '../auth/context';
 import { ApiError } from '../lib/api';
-import { addDaysKey, campusMinutes, dayKey } from '../lib/format';
+import { campusMinutes, dayKey } from '../lib/format';
 import { useAddTip, useOrganizerEvent, usePlaces, useSaveEvent } from '../queries';
 import { useToast } from '../toast-context';
 import { usePageTitle } from '../lib/usePageTitle';
@@ -56,7 +56,7 @@ function initialState(e: OrganizerEventDTO | undefined, defaultOrg: string, toda
       title: '',
       description: '',
       category: 'Music',
-      date: addDaysKey(today, 7),
+      date: today,
       startTime: '19:00',
       endTime: '21:00',
       placeName: '',
