@@ -28,6 +28,8 @@ export function Discover() {
   const [today] = useState(() => dayKey(new Date()));
   const view = pick(VIEWS.map(v => v[0]), params.get('view'), 'list');
   const when = pick(WHENS.map(w => w[0]), params.get('when'), '');
+  const dateParam = params.get('date') ?? '';
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(dateParam) && dateParam >= today ? dateParam : '';
   const q = params.get('q') ?? '';
   const category = pick<Category | ''>(['', ...CATEGORIES], params.get('category'), '') || undefined;
   const source = pick<SourceKind | ''>(['', ...SOURCE_KINDS], params.get('source'), '') || undefined;
@@ -79,7 +81,7 @@ export function Discover() {
   }, [params]);
 
   const base: EventsQuery = { q: q || undefined, category, source, free: free || undefined, freeFood: food || undefined };
-  const range = whenRange(when, today);
+  const range = date ? { from: date, to: addDaysKey(date, 1) } : whenRange(when, today);
   const ranged: EventsQuery = range ? { ...base, from: iso(range.from), to: iso(range.to) } : base;
 
   const places = usePlaces();
@@ -87,10 +89,10 @@ export function Discover() {
   const map = useAllEvents(ranged, view === 'map');
   const weekEvents = useAllEvents({ ...base, from: iso(week), to: iso(addDaysKey(week, 7)), includePast: true }, view === 'week');
 
-  const filtered = !!(q || category || source || free || food || when);
+  const filtered = !!(q || category || source || free || food || when || date);
   const clear = () => {
     setDraft('');
-    set({ q: undefined, category: undefined, source: undefined, free: undefined, food: undefined, when: undefined });
+    set({ q: undefined, category: undefined, source: undefined, free: undefined, food: undefined, when: undefined, date: undefined });
   };
 
   const noMatch = (
@@ -219,12 +221,23 @@ export function Discover() {
             )}
           </div>
         ) : (
-          <div className="chips" role="group" aria-label="When">
+          <div className="chips whenchips" role="group" aria-label="When">
             {WHENS.map(([w, label]) => (
-              <button key={w || 'any'} type="button" className="chip" aria-pressed={when === w} onClick={() => set({ when: w || undefined })}>
+              <button key={w || 'any'} type="button" className="chip" aria-pressed={when === w && !date} onClick={() => set({ when: w || undefined, date: undefined })}>
                 {label}
               </button>
             ))}
+            <div className="whendate">
+              <label htmlFor="discover-date">Or pick a day</label>
+              <span className="whendate-pick">
+                <input id="discover-date" type="date" min={today} value={date} onChange={e => set({ date: e.target.value || undefined, when: undefined })} />
+                {date && (
+                  <button className="btn btn-sm whendate-x" type="button" aria-label="Clear date" onClick={() => set({ date: undefined })}>
+                    ×
+                  </button>
+                )}
+              </span>
+            </div>
           </div>
         )}
         <p className="count" aria-live="polite">

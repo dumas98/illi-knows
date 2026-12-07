@@ -116,6 +116,11 @@ input:focus { border-color: var(--blue); outline: 0; box-shadow: 0 0 0 3px var(-
 .chip { display: inline-flex; align-items: center; background: var(--white); border: 1px solid var(--line-2); border-radius: 999px; padding: 6px 14px; cursor: pointer; font-size: 15px; font-weight: 600; color: var(--blue); }
 .chip:hover { border-color: var(--blue); }
 .chip[aria-pressed='true'] { background: var(--orange); border-color: var(--orange); color: var(--blue); }
+.whenchips { align-items: center; }
+.whendate-pick { display: flex; align-items: center; gap: 8px; }
+.whendate { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-weight: 600; color: var(--blue); }
+.whendate input[type='date'] { width: auto; min-height: 44px; }
+.whendate-x { min-width: 44px; min-height: 44px; font-size: 20px; }
 .catchip { display: inline-flex; font-size: 13px; font-weight: 700; background: var(--white); border: 1.5px solid var(--blue); color: var(--blue); border-radius: 999px; padding: 0 9px; white-space: nowrap; }
 .foodtag { display: inline-flex; font-size: 13px; font-weight: 700; color: var(--blue); background: var(--orange); border-radius: 999px; padding: 1px 10px; white-space: nowrap; }
 .going { display: inline-flex; font-size: 13px; font-weight: 700; color: var(--white); background: var(--blue); border-radius: 999px; padding: 1px 10px; white-space: nowrap; }

@@ -158,6 +158,42 @@ describe('Discover page', () => {
     expect(eventCalls(fetchMock).at(-1)!.searchParams.get('to')).toBe(campusMidnight('2026-12-05').toISOString());
   });
 
+  it('shows only the picked day, and a picked day and a chip replace each other', async () => {
+    const noon = (key: string) => new Date(campusMidnight(key).getTime() + 12 * 3_600_000).toISOString();
+    const items = [event('d1', 'Friday film night', noon('2026-11-27')), event('d2', 'Saturday swap meet', noon('2026-11-28'))];
+    const fetchMock = vi.fn((url: string) => {
+      const u = new URL(url, 'http://x');
+      const from = u.searchParams.get('from');
+      const to = u.searchParams.get('to');
+      const shown = items.filter(e => (!from || e.startsAt >= from) && (!to || e.startsAt < to));
+      const body = u.pathname === '/api/events' ? { items: shown, nextCursor: null } : url.includes('basemap') ? { layers: null } : [];
+      return Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    renderDiscover('/discover?when=today&date=2026-11-27');
+    await waitFor(() => expect(screen.getByText('Friday film night')).toBeTruthy());
+    expect(screen.queryByText('Saturday swap meet')).toBeNull();
+    const last = eventCalls(fetchMock).at(-1)!;
+    expect(last.searchParams.get('from')).toBe(campusMidnight('2026-11-27').toISOString());
+    expect(last.searchParams.get('to')).toBe(campusMidnight('2026-11-28').toISOString());
+    expect((screen.getByLabelText('Or pick a day') as HTMLInputElement).value).toBe('2026-11-27');
+    expect(screen.getByRole('button', { name: 'Today' }).getAttribute('aria-pressed')).toBe('false');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next 7 days' }));
+    await waitFor(() => expect(screen.getByText('Saturday swap meet')).toBeTruthy());
+    expect((screen.getByLabelText('Or pick a day') as HTMLInputElement).value).toBe('');
+    expect(screen.queryByRole('button', { name: 'Clear date' })).toBeNull();
+
+    fireEvent.change(screen.getByLabelText('Or pick a day'), { target: { value: '2026-11-28' } });
+    await waitFor(() => expect(screen.queryByText('Friday film night')).toBeNull());
+    expect(screen.getByText('Saturday swap meet')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Next 7 days' }).getAttribute('aria-pressed')).toBe('false');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear date' }));
+    await waitFor(() => expect(screen.getByText('Friday film night')).toBeTruthy());
+    expect(screen.getByRole('button', { name: 'Any time' }).getAttribute('aria-pressed')).toBe('true');
+  });
+
   it('draws the week grid, includes earlier days, and moves between weeks', async () => {
     const monday = weekStartKey(dayKey(new Date()));
     const tuesdayNoon = new Date(campusMidnight(addDaysKey(monday, 1)).getTime() + 12 * 3_600_000).toISOString();
