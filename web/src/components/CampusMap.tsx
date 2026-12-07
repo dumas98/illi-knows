@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
-import { Link } from 'react-router-dom';
-import { Maximize } from 'lucide-react';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { Maximize, X } from 'lucide-react';
 import { MAP_HEIGHT, MAP_WIDTH, project, type EventSummaryDTO, type PlaceDTO, type Point } from '@illi-knows/shared';
 import { fmtDay, fmtTime } from '../lib/format';
 import { useBasemap } from '../queries';
@@ -34,9 +34,13 @@ interface Props {
   aspect?: number;
   minWidth?: number;
   route?: boolean;
+}
+
+/** Settings the full-screen wrapper passes to the map itself. */
+interface ViewProps extends Props {
   /** Shows a full-screen button in the map tools. */
   onExpand?: () => void;
-  /** Pins show list numbers; turn off when no list is beside the map. */
+  /** Pins show list numbers; turned off in full screen, where no list is beside the map. */
   numbered?: boolean;
 }
 
@@ -74,7 +78,7 @@ function fitView(points: Point[], aspect: number, minWidth: number): View {
 
 const ringPath = (ring: [number, number][]) => 'M' + ring.map(p => project(p).map(n => n.toFixed(1)).join(' ')).join('L') + 'Z';
 
-export function CampusMap({ places, events, selectedId = null, highlightId = null, onSelect, showPopup = true, aspect = 4 / 3, minWidth = 180, route = false, onExpand, numbered = true }: Props) {
+function MapView({ places, events, selectedId = null, highlightId = null, onSelect, showPopup = true, aspect = 4 / 3, minWidth = 180, route = false, onExpand, numbered = true }: ViewProps) {
   const basemap = useBasemap();
   const box = useRef<HTMLDivElement>(null);
   const [pxWidth, setPxWidth] = useState(600);
@@ -429,6 +433,85 @@ export function CampusMap({ places, events, selectedId = null, highlightId = nul
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+/** The window's width over height, rounded so small resizes don't re-fit the map. */
+const windowAspect = () => Math.round((window.innerWidth / window.innerHeight) * 100) / 100;
+
+/** The campus map, with a button that opens it full screen. */
+export function CampusMap(props: Props) {
+  const [params, setParams] = useSearchParams();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const full = params.get('full') === '1';
+  const [winAspect, setWinAspect] = useState(windowAspect);
+  const wrap = useRef<HTMLDivElement>(null);
+  const closeBtn = useRef<HTMLButtonElement>(null);
+
+  // Open full screen as a new history entry, so browser Back closes it.
+  const open = () => {
+    setWinAspect(windowAspect());
+    setParams(
+      p => {
+        const next = new URLSearchParams(p);
+        next.set('full', '1');
+        return next;
+      },
+      { state: { mapOpened: true } }
+    );
+  };
+
+  // Close by going back if this map opened it, otherwise by dropping the param.
+  const close = () => {
+    if ((location.state as { mapOpened?: boolean } | null)?.mapOpened) {
+      navigate(-1);
+    } else {
+      setParams(
+        p => {
+          const next = new URLSearchParams(p);
+          next.delete('full');
+          return next;
+        },
+        { replace: true }
+      );
+    }
+  };
+
+  // While full screen: fit the map to the window, stop the page scrolling, and focus the close button.
+  useEffect(() => {
+    if (!full) return;
+    const box = wrap.current;
+    const fit = () => setWinAspect(windowAspect());
+    window.addEventListener('resize', fit);
+    document.body.style.overflow = 'hidden';
+    closeBtn.current?.focus();
+    return () => {
+      window.removeEventListener('resize', fit);
+      document.body.style.overflow = '';
+      box?.querySelector<HTMLButtonElement>('.map-expand')?.focus();
+    };
+  }, [full]);
+
+  // Close full screen with Esc.
+  useEffect(() => {
+    if (!full) return;
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key === 'Escape') close();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
+  return (
+    <div className={full ? 'cmap-wrap cmap-full' : 'cmap-wrap'} ref={wrap} role={full ? 'dialog' : undefined} aria-modal={full || undefined} aria-label={full ? 'Campus map' : undefined}>
+      {full && (
+        <button ref={closeBtn} type="button" className="btn map-close" onClick={close}>
+          <X size={20} aria-hidden="true" /> Close map
+        </button>
+      )}
+      <MapView {...props} aspect={full ? winAspect : props.aspect} onExpand={full ? undefined : open} numbered={!full} />
     </div>
   );
 }

@@ -270,18 +270,17 @@ input:focus { border-color: var(--blue); outline: 0; box-shadow: 0 0 0 3px var(-
 .mmap { position: sticky; top: 16px; display: flex; flex-direction: column; gap: 8px; }
 @media (max-width: 960px) { .msplit { grid-template-columns: 1fr; } .mmap { position: static; order: -1; } }
 /* Full-screen map: covers the page, with 44px tap targets. */
-.msplit.full .mmap { position: fixed; inset: 0; z-index: 70; gap: 0; background: var(--blue); }
-.msplit.full .cmap { width: 100%; height: 100%; border-radius: 0; }
-.msplit.full .maphint { display: none; }
+.cmap-full { position: fixed; inset: 0; z-index: 70; background: var(--blue); }
+.cmap-full .cmap { width: 100%; height: 100%; border-radius: 0; }
 .map-close { position: absolute; left: 10px; top: 10px; z-index: 2; min-height: 44px; box-shadow: 0 2px 8px rgba(19, 41, 75, 0.35); }
 .map-tools .map-expand { display: flex; align-items: center; justify-content: center; }
 .cmap .pin .hit, .cmap .cluster .hit { fill: transparent; stroke: none; pointer-events: none; }
-.full .cmap .pin .hit, .full .cmap .cluster .hit { pointer-events: all; }
-.full .map-tools button { width: 44px; height: 44px; }
-.full .mpop { padding-right: 44px; }
-.full .mpop-head { margin-right: -44px; padding-right: 44px; }
-.full .mpop-x { right: 0; top: 0; min-width: 44px; min-height: 44px; }
-.full .mpop-item a, .full .mpop .btn { display: inline-flex; align-items: center; min-height: 44px; }
+.cmap-full .pin .hit, .cmap-full .cluster .hit { pointer-events: all; }
+.cmap-full .map-tools button { width: 44px; height: 44px; }
+.cmap-full .mpop { padding-right: 44px; }
+.cmap-full .mpop-head { margin-right: -44px; padding-right: 44px; }
+.cmap-full .mpop-x { right: 0; top: 0; min-width: 44px; min-height: 44px; }
+.cmap-full .mpop-item a, .cmap-full .mpop .btn { display: inline-flex; align-items: center; min-height: 44px; }
 .mrows { display: flex; flex-direction: column; gap: 10px; }
 .mrow { display: grid; grid-template-columns: 28px 92px minmax(0, 1fr); gap: 14px; align-items: start; background: var(--white); border: 1px solid var(--line); border-radius: 14px; padding: 12px; text-decoration: none; color: var(--blue); }
 .mrow:hover, .mrow.on { border-color: var(--blue); }

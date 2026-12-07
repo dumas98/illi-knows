@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { CATEGORIES, CATEGORY_LABELS, SOURCE_KINDS, SOURCE_LABELS, type Category, type EventsQuery, type SourceKind } from '@illi-knows/shared';
 import { DayList } from '../components/DayList';
 import { EventMapList } from '../components/EventMapList';
@@ -56,27 +56,6 @@ export function Discover() {
       },
       { replace }
     );
-
-  // Open the map full screen as a new history entry, so browser Back closes it.
-  const location = useLocation();
-  const navigate = useNavigate();
-  const full = view === 'map' && params.get('full') === '1';
-  const setFull = (open: boolean) => {
-    if (open) {
-      setParams(
-        p => {
-          const next = new URLSearchParams(p);
-          next.set('full', '1');
-          return next;
-        },
-        { state: { mapOpened: true } }
-      );
-    } else if ((location.state as { mapOpened?: boolean } | null)?.mapOpened) {
-      navigate(-1);
-    } else {
-      set({ full: undefined }, true);
-    }
-  };
 
   useEffect(() => {
     const t = window.setTimeout(() => {
@@ -155,7 +134,7 @@ export function Discover() {
     if (map.data && !map.isPlaceholderData) count = plural(items.length, 'event');
     results = (
       <LoadState query={map} empty={false} emptyText="">
-        {items.length === 0 ? noMatch : <EventMapList events={items} places={places.data ?? []} full={full} onFull={setFull} />}
+        {items.length === 0 ? noMatch : <EventMapList events={items} places={places.data ?? []} />}
       </LoadState>
     );
   } else {
