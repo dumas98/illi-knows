@@ -1,6 +1,6 @@
 /**
  * Makes the course-staff accounts: ta.admin@illi-knows.test (admin, organizer and student) and
- * ta.student@illi-knows.test (a regular student).
+ * ta.student@illi-knows.test (a regular student), plus two regular students for the class demo.
  * Their Firebase logins are imported separately (see docs/grader-accounts.md); the API only lets
  * a grader-domain login in when this script has made its account.
  */
@@ -11,7 +11,9 @@ import { User } from '../models/index.js';
 
 const GRADERS: { email: string; name: string; roles: Role[] }[] = [
   { email: `ta.admin@${GRADER_EMAIL_DOMAIN}`, name: 'TA Admin', roles: ['student', 'organizer', 'admin'] },
-  { email: `ta.student@${GRADER_EMAIL_DOMAIN}`, name: 'TA Student', roles: ['student'] }
+  { email: `ta.student@${GRADER_EMAIL_DOMAIN}`, name: 'TA Student', roles: ['student'] },
+  { email: `demo.student1@${GRADER_EMAIL_DOMAIN}`, name: 'Demo Student 1', roles: ['student'] },
+  { email: `demo.student2@${GRADER_EMAIL_DOMAIN}`, name: 'Demo Student 2', roles: ['student'] }
 ];
 // The first version of this script used these logins; rename them rather than leave strays.
 const RENAMED: Record<string, string> = {
