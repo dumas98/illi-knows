@@ -135,7 +135,7 @@ input:focus { border-color: var(--blue); outline: 0; box-shadow: 0 0 0 3px var(-
 .cat-culture { --pat: repeating-linear-gradient(-45deg, rgba(255, 255, 255, 0.14) 0 2px, transparent 2px 14px); --patsize: auto; }
 .cat-faith { --pat: repeating-radial-gradient(circle at 50% 120%, rgba(255, 255, 255, 0.15) 0 2px, transparent 2px 18px); --patsize: auto; }
 .cat-service { --pat: conic-gradient(rgba(255, 255, 255, 0.1) 25%, transparent 0 50%, rgba(255, 255, 255, 0.1) 0 75%, transparent 0); --patsize: 26px 26px; }
-.art { position: relative; overflow: hidden; aspect-ratio: 16 / 9; border-radius: 12px; background-color: var(--blue); background-image: var(--pat); background-size: var(--patsize); }
+.art { position: relative; isolation: isolate; overflow: hidden; aspect-ratio: 16 / 9; border-radius: 12px; background-color: var(--blue); background-image: var(--pat); background-size: var(--patsize); }
 .art::after { content: ''; position: absolute; right: -14%; top: -30%; width: 62%; aspect-ratio: 1; border-radius: 50%; background: rgba(255, 255, 255, 0.07); }
 /* Alternate Illini Orange and Blue so neighbouring categories look different. */
 :is(.cat-career, .cat-workshops, .cat-social, .cat-faith, .cat-arts) .art,
@@ -268,6 +268,8 @@ input:focus { border-color: var(--blue); outline: 0; box-shadow: 0 0 0 3px var(-
 .mpop-x:hover { color: var(--blue); }
 .msplit { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 28px; align-items: start; }
 .mmap { position: sticky; top: 16px; display: flex; flex-direction: column; gap: 8px; }
+/* Sticky makes its own layer, which would trap the full-screen map under the event list. */
+.mmap:has(.cmap-full) { z-index: 70; }
 @media (max-width: 960px) { .msplit { grid-template-columns: 1fr; } .mmap { position: static; order: -1; } }
 /* Full-screen map: covers the page, with 44px tap targets. */
 .cmap-full { position: fixed; inset: 0; z-index: 70; background: var(--blue); }
