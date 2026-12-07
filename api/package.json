@@ -13,6 +13,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "grant-role": "tsx src/scripts/grant-role.ts",
+    "create-graders": "tsx src/scripts/create-graders.ts",
     "campus:import": "tsx src/scripts/import-campus.ts",
     "e2e:api": "tsx test/e2e-server.ts",
     "backfill:checkin": "tsx src/scripts/backfill-checkin.ts",

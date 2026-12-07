@@ -1,5 +1,10 @@
 export const CAMPUS_TIMEZONE = 'America/Chicago';
 export const CAMPUS_EMAIL_DOMAIN = 'illinois.edu';
+/**
+ * Course staff sign in with username-style logins on this reserved domain (.test never receives mail).
+ * The accounts are made by the create-grader-accounts script; nobody can sign up with one.
+ */
+export const GRADER_EMAIL_DOMAIN = 'illi-knows.test';
 export const DESCRIPTION_IMAGE_LIMIT = 3;
 
 export const ROLES = ['student', 'organizer', 'admin'] as const;

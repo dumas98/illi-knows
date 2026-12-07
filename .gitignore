@@ -23,3 +23,6 @@ extractor/inbox/
 # Playwright
 playwright-report/
 test-results/
+
+# Logins for course staff (never commit)
+*.local.txt

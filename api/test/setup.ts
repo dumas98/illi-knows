@@ -9,6 +9,8 @@ export const TOKENS: Record<string, VerifiedToken> = {
   organizer: { uid: 'uid-organizer', email: 'tess.ng@illinois.edu', emailVerified: true, name: 'Tess Ng' },
   admin: { uid: 'uid-admin', email: 'sam.admin@illinois.edu', emailVerified: true, name: 'Sam Admin' },
   outsider: { uid: 'uid-outsider', email: 'someone@gmail.com', emailVerified: true, name: 'Someone' },
+  grader: { uid: 'uid-grader', email: 'ta.admin@illi-knows.test', emailVerified: true, name: 'Grader One' },
+  unknownGrader: { uid: 'uid-grader-x', email: 'someone@illi-knows.test', emailVerified: true, name: null },
   unverified: { uid: 'uid-unverified', email: 'new.person@illinois.edu', emailVerified: false, name: null }
 };
 

@@ -1,5 +1,5 @@
 import type { NextFunction, Request, RequestHandler, Response } from 'express';
-import { DEMO_HEADER, DEMO_PERSONAS, type Role } from '@illi-knows/shared';
+import { DEMO_HEADER, DEMO_PERSONAS, GRADER_EMAIL_DOMAIN, type Role } from '@illi-knows/shared';
 import { HttpError, forbidden, unauthorized } from '../lib/errors.js';
 import { User, type UserDoc } from '../models/index.js';
 import { findOrCreateUser } from '../services/users.js';
@@ -45,11 +45,16 @@ export function authenticate(opts: AuthOptions): RequestHandler {
     }
 
     const email = token.email?.toLowerCase();
-    if (!email || !email.endsWith(suffix)) {
+    const grader = !!email && email.endsWith('@' + GRADER_EMAIL_DOMAIN);
+    if (!email || !(email.endsWith(suffix) || grader)) {
       throw new HttpError(403, 'email_domain', `Sign in with your ${suffix} account.`);
     }
     if (opts.requireVerifiedEmail && !token.emailVerified) {
       throw new HttpError(403, 'email_unverified', 'Verify your email address, then sign in again.');
+    }
+    // Grader logins only work for accounts the create-grader-accounts script made.
+    if (grader && !(await User.exists({ email }))) {
+      throw new HttpError(403, 'email_domain', `Sign in with your ${suffix} account.`);
     }
 
     res.locals.user = await findOrCreateUser({ ...token, email });

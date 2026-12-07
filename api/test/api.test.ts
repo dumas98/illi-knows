@@ -246,6 +246,16 @@ describe('/api/me', () => {
     expect(bad.status).toBe(401);
   });
 
+  it('lets pre-made grader logins in, and no other grader-domain account', async () => {
+    const stranger = await request(app).get('/api/me').set(auth('unknownGrader'));
+    expect(stranger.status).toBe(403);
+    expect(stranger.body.error.code).toBe('email_domain');
+    await User.create({ name: 'TA Admin', email: 'ta.admin@illi-knows.test', roles: ['student', 'organizer', 'admin'] });
+    const me = await request(app).get('/api/me').set(auth('grader'));
+    expect(me.status).toBe(200);
+    expect((me.body as MeDTO).roles).toEqual(['student', 'organizer', 'admin']);
+  });
+
   it('updates preferences and rejects unknown values', async () => {
     const ok = await request(app).patch('/api/me/preferences').set(auth('student')).send({ defaultReminder: '1d', rsvpAnonymously: true });
     expect(ok.status).toBe(200);

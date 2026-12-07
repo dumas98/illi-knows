@@ -1,4 +1,4 @@
-import { CAMPUS_EMAIL_DOMAIN, DEMO_HEADER, type ApiErrorBody, type EventInput, type OrganizerEventDTO, type TipInput } from '@illi-knows/shared';
+import { CAMPUS_EMAIL_DOMAIN, DEMO_HEADER, GRADER_EMAIL_DOMAIN, type ApiErrorBody, type EventInput, type OrganizerEventDTO, type TipInput } from '@illi-knows/shared';
 import { getDemoPersona } from './demo';
 import { auth } from './firebase';
 
@@ -19,7 +19,8 @@ export class ApiError extends Error {
 }
 
 export function canUseAccount(email: string | null | undefined): boolean {
-  return !!email && email.toLowerCase().endsWith('@' + CAMPUS_EMAIL_DOMAIN);
+  const lower = email?.toLowerCase();
+  return !!lower && (lower.endsWith('@' + CAMPUS_EMAIL_DOMAIN) || lower.endsWith('@' + GRADER_EMAIL_DOMAIN));
 }
 
 async function authHeader(): Promise<Record<string, string>> {
