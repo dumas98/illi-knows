@@ -57,7 +57,9 @@ describe('campus calendar math', () => {
     expect(whenRange('this-week', '2026-11-25')).toEqual({ from: '2026-11-25', to: '2026-11-30' });
     expect(whenRange('weekend', '2026-11-25')).toEqual({ from: '2026-11-28', to: '2026-11-30' });
     expect(whenRange('weekend', '2026-11-29')).toEqual({ from: '2026-11-29', to: '2026-11-30' });
-    expect(whenRange('next-week', '2026-11-25')).toEqual({ from: '2026-11-30', to: '2026-12-07' });
+    expect(whenRange('next-7-days', '2026-11-25')).toEqual({ from: '2026-11-25', to: '2026-12-02' });
+    expect(whenRange('next-7-days', '2026-11-29')).toEqual({ from: '2026-11-29', to: '2026-12-06' });
+    expect(whenRange('next-7-days', '2026-12-28')).toEqual({ from: '2026-12-28', to: '2027-01-04' });
   });
 
   it('puts overlapping events side by side in the week grid', () => {
@@ -145,6 +147,15 @@ describe('Discover page', () => {
     renderDiscover('/discover?category=Faith&food=1');
     await waitFor(() => expect(screen.getByText('No events match those filters')).toBeTruthy());
     expect(screen.getAllByRole('button', { name: 'Clear filters' })).toHaveLength(2);
+  });
+
+  it('asks for the next 7 campus days, even late on a Saturday night', async () => {
+    vi.setSystemTime(new Date('2026-11-29T05:30:00.000Z'));
+    const fetchMock = stubApi([]);
+    renderDiscover('/discover');
+    fireEvent.click(screen.getByRole('button', { name: 'Next 7 days' }));
+    await waitFor(() => expect(eventCalls(fetchMock).at(-1)!.searchParams.get('from')).toBe(campusMidnight('2026-11-28').toISOString()));
+    expect(eventCalls(fetchMock).at(-1)!.searchParams.get('to')).toBe(campusMidnight('2026-12-05').toISOString());
   });
 
   it('draws the week grid, includes earlier days, and moves between weeks', async () => {

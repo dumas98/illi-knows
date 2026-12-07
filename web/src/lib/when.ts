@@ -5,7 +5,7 @@ export const WHENS = [
   ['today', 'Today'],
   ['this-week', 'This week'],
   ['weekend', 'This weekend'],
-  ['next-week', 'Next week']
+  ['next-7-days', 'Next 7 days']
 ] as const;
 export type When = (typeof WHENS)[number][0];
 
@@ -21,8 +21,8 @@ export function whenRange(when: When, today: string): { from: string; to: string
       const saturday = addDaysKey(monday, 5);
       return { from: weekdayIndex(today) >= 5 ? today : saturday, to: addDaysKey(monday, 7) };
     }
-    case 'next-week':
-      return { from: addDaysKey(monday, 7), to: addDaysKey(monday, 14) };
+    case 'next-7-days':
+      return { from: today, to: addDaysKey(today, 7) };
     default:
       return null;
   }

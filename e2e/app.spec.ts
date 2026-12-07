@@ -45,7 +45,7 @@ test('a guest browses every Discover view and is asked to sign in to RSVP', asyn
 test('Denise RSVPs anonymously and finds it in her planner', async ({ page }) => {
   await page.goto('/');
   await viewAs(page, 'Denise, student');
-  await page.goto('/discover?when=next-week');
+  await page.goto('/discover?when=next-7-days');
   // The seed already has Denise going to some events; pick one she isn't.
   await page.locator('.hcard').first().waitFor();
   const card = page.locator('.hcard').filter({ hasNot: page.locator('.going') }).first();
