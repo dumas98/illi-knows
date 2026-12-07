@@ -1,0 +1,66 @@
+name: Deploy website
+
+# Publishes the website to Firebase Hosting after CI passes on main, the way Render does for the API.
+# Needs the FIREBASE_SERVICE_ACCOUNT secret: a service account key with the Firebase Hosting Admin role
+# (see docs/deploy-website.md). Run it by hand from the Actions tab to redeploy main.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One deploy at a time; a newer one waits for the current one to finish.
+concurrency:
+  group: deploy-web
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    # Only after a passing CI run for a push to main (not for pull requests).
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          fetch-depth: 0
+
+      # If main moved on while CI ran, skip: the newer commit's run will deploy, and this one
+      # finishing late must not put an older site back.
+      - name: Check this is still the latest main
+        id: latest
+        env:
+          HAS_KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT != '' }}
+        run: |
+          git fetch -q origin main
+          if [ "$HAS_KEY" != "true" ]; then
+            echo "::warning::The FIREBASE_SERVICE_ACCOUNT secret isn't set, so the website wasn't deployed. See docs/deploy-website.md."
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+          elif [ "$(git rev-parse origin/main)" = "$(git rev-parse HEAD)" ]; then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "main has moved on to $(git rev-parse --short origin/main); skipping $(git rev-parse --short HEAD)."
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - if: steps.latest.outputs.deploy == 'true'
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - if: steps.latest.outputs.deploy == 'true'
+        run: npm ci
+      - if: steps.latest.outputs.deploy == 'true'
+        run: npm run build -w @illi-knows/shared && npm run build -w @illi-knows/web
+
+      - if: steps.latest.outputs.deploy == 'true'
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          projectId: illi-knows
+          channelId: live
