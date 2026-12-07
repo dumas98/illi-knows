@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { Link } from 'react-router-dom';
+import { Maximize } from 'lucide-react';
 import { MAP_HEIGHT, MAP_WIDTH, project, type EventSummaryDTO, type PlaceDTO, type Point } from '@illi-knows/shared';
 import { fmtDay, fmtTime } from '../lib/format';
 import { useBasemap } from '../queries';
@@ -33,6 +34,8 @@ interface Props {
   aspect?: number;
   minWidth?: number;
   route?: boolean;
+  /** Shows a full-screen button in the map tools. */
+  onExpand?: () => void;
 }
 
 const MIN_W = 50;
@@ -69,7 +72,7 @@ function fitView(points: Point[], aspect: number, minWidth: number): View {
 
 const ringPath = (ring: [number, number][]) => 'M' + ring.map(p => project(p).map(n => n.toFixed(1)).join(' ')).join('L') + 'Z';
 
-export function CampusMap({ places, events, selectedId = null, highlightId = null, onSelect, showPopup = true, aspect = 4 / 3, minWidth = 180, route = false }: Props) {
+export function CampusMap({ places, events, selectedId = null, highlightId = null, onSelect, showPopup = true, aspect = 4 / 3, minWidth = 180, route = false, onExpand }: Props) {
   const basemap = useBasemap();
   const box = useRef<HTMLDivElement>(null);
   const [pxWidth, setPxWidth] = useState(600);
@@ -305,6 +308,8 @@ export function CampusMap({ places, events, selectedId = null, highlightId = nul
                 onClick={() => select(m.event.id)}
                 onKeyDown={e => keyActivate(e, () => select(m.event.id))}
               >
+                {/* Larger tap area, used in full screen. */}
+                <circle className="hit" cy={-18} r={20} />
                 <path d="M0 0C-3-7-13-13-13-23a13 13 0 1 1 26 0C13-13 3-7 0 0z" />
                 <text y={-19} textAnchor="middle">
                   {m.n}
@@ -326,6 +331,8 @@ export function CampusMap({ places, events, selectedId = null, highlightId = nul
               onClick={() => openCluster(c)}
               onKeyDown={e => keyActivate(e, () => openCluster(c))}
             >
+              {/* Larger tap area, used in full screen. */}
+              <rect className="hit" x={-Math.max(w, 48) / 2} y={-24} width={Math.max(w, 48)} height={48} />
               <rect x={-w / 2} y={-14} width={w} height={28} rx={14} />
               <text y={5} textAnchor="middle">
                 {label}
@@ -345,6 +352,11 @@ export function CampusMap({ places, events, selectedId = null, highlightId = nul
         <button type="button" aria-label="Fit all events" onClick={() => setView(fitView(markers.map(m => m.anchor), aspect, minWidth))}>
           ⤢
         </button>
+        {onExpand && (
+          <button type="button" className="map-expand" aria-label="Full screen map" onClick={onExpand}>
+            <Maximize size={18} aria-hidden="true" />
+          </button>
+        )}
       </div>
       {hint && <div className="map-hint">Hold ⌘ or Ctrl and scroll to zoom</div>}
       <a className="map-credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
