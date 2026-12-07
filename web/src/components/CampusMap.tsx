@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { Maximize } from 'lucide-react';
 import { MAP_HEIGHT, MAP_WIDTH, project, type EventSummaryDTO, type PlaceDTO, type Point } from '@illi-knows/shared';
@@ -36,6 +36,8 @@ interface Props {
   route?: boolean;
   /** Shows a full-screen button in the map tools. */
   onExpand?: () => void;
+  /** Pins show list numbers; turn off when no list is beside the map. */
+  numbered?: boolean;
 }
 
 const MIN_W = 50;
@@ -72,7 +74,7 @@ function fitView(points: Point[], aspect: number, minWidth: number): View {
 
 const ringPath = (ring: [number, number][]) => 'M' + ring.map(p => project(p).map(n => n.toFixed(1)).join(' ')).join('L') + 'Z';
 
-export function CampusMap({ places, events, selectedId = null, highlightId = null, onSelect, showPopup = true, aspect = 4 / 3, minWidth = 180, route = false, onExpand }: Props) {
+export function CampusMap({ places, events, selectedId = null, highlightId = null, onSelect, showPopup = true, aspect = 4 / 3, minWidth = 180, route = false, onExpand, numbered = true }: Props) {
   const basemap = useBasemap();
   const box = useRef<HTMLDivElement>(null);
   const [pxWidth, setPxWidth] = useState(600);
@@ -223,6 +225,13 @@ export function CampusMap({ places, events, selectedId = null, highlightId = nul
     setView(fitView(c.members.map(m => m.anchor), aspect, MIN_W * 1.5));
   };
 
+  // Close the preview on a click on the map itself, but not on a pin or at the end of a drag.
+  const onMapClick = (e: MouseEvent) => {
+    if (gesture.current.moved || (e.target as Element).closest('.pin, .cluster')) return;
+    setClusterOpen(null);
+    onSelect?.(null);
+  };
+
   const keyActivate = (e: KeyboardEvent, fn: () => void) => {
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
@@ -251,6 +260,7 @@ export function CampusMap({ places, events, selectedId = null, highlightId = nul
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
+        onClick={onMapClick}
       >
         <rect className="m-ground" x={-MAP_WIDTH} y={-MAP_HEIGHT} width={MAP_WIDTH * 3} height={MAP_HEIGHT * 3} />
         {basemap.data?.layers && (
@@ -294,8 +304,9 @@ export function CampusMap({ places, events, selectedId = null, highlightId = nul
         {clusters.map(c => {
           const x = view.x + c.sx * upp;
           const y = view.y + c.sy * upp;
-          if (c.members.length === 1) {
-            const m = c.members[0]!;
+          const one = c.members.length === 1 ? c.members[0]! : null;
+          if (one && numbered) {
+            const m = one;
             const cls = ['pin', m.event.id === selectedId ? 'on' : '', m.event.id === highlightId ? 'hl' : ''].filter(Boolean).join(' ');
             return (
               <g
@@ -318,8 +329,10 @@ export function CampusMap({ places, events, selectedId = null, highlightId = nul
             );
           }
           const hot = c.members.some(m => m.event.id === highlightId || m.event.id === selectedId);
-          const label = `${c.members.length} events`;
+          // Without numbers, a single event gets a "1 event" bubble like the groups.
+          const label = one ? '1 event' : `${c.members.length} events`;
           const w = 16 + label.length * 7.4;
+          const open = () => (one ? select(one.event.id) : openCluster(c));
           return (
             <g
               key={c.members.map(m => m.event.id).join('-')}
@@ -327,9 +340,9 @@ export function CampusMap({ places, events, selectedId = null, highlightId = nul
               transform={`translate(${x} ${y - 14 * upp}) scale(${upp})`}
               tabIndex={0}
               role="button"
-              aria-label={`${label}: ${c.members.map(m => m.n).join(', ')}. Select to see them.`}
-              onClick={() => openCluster(c)}
-              onKeyDown={e => keyActivate(e, () => openCluster(c))}
+              aria-label={one ? `${one.event.title}, ${fmtDay(one.event.startsAt)}, ${fmtTime(one.event.startsAt)}` : `${label}${numbered ? `: ${c.members.map(m => m.n).join(', ')}` : ''}. Select to see them.`}
+              onClick={open}
+              onKeyDown={e => keyActivate(e, open)}
             >
               {/* Larger tap area, used in full screen. */}
               <rect className="hit" x={-Math.max(w, 48) / 2} y={-24} width={Math.max(w, 48)} height={48} />
@@ -373,26 +386,30 @@ export function CampusMap({ places, events, selectedId = null, highlightId = nul
             maxHeight: Math.max(120, popupBelow ? pxHeight - popupAt.sy - 16 : popupAt.sy - 48)
           }}
         >
-          <button
-            className="mpop-x"
-            type="button"
-            aria-label="Close preview"
-            onClick={() => {
-              setClusterOpen(null);
-              onSelect?.(null);
-            }}
-          >
-            &times;
-          </button>
-          {popupCluster && (
-            <span className="small strong">
-              {popupCluster.members.length} events{oneBuilding ? ' here' : ' nearby'}
-            </span>
-          )}
+          {/* The title and close button stay at the top while the events scroll. */}
+          <div className={popupCluster ? 'mpop-head' : 'mpop-head bare'}>
+            {popupCluster && (
+              <span className="small strong">
+                {popupCluster.members.length} events{oneBuilding ? ' here' : ' nearby'}
+              </span>
+            )}
+            <button
+              className="mpop-x"
+              type="button"
+              aria-label="Close preview"
+              onClick={() => {
+                setClusterOpen(null);
+                onSelect?.(null);
+              }}
+            >
+              &times;
+            </button>
+          </div>
           {(popupCluster ? popupCluster.members : popupAt.members.filter(m => m.event.id === selectedId)).slice(0, oneBuilding ? undefined : 6).map(m => (
             <div key={m.event.id} className="mpop-item">
               <span className="when">
-                {m.n}. {fmtDay(m.event.startsAt)} · {fmtTime(m.event.startsAt)}
+                {numbered && `${m.n}. `}
+                {fmtDay(m.event.startsAt)} · {fmtTime(m.event.startsAt)}
               </span>
               <strong>{m.event.title}</strong>
               {/* Show the going count only once someone has RSVP'd. */}

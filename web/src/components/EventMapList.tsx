@@ -126,6 +126,7 @@ export function EventMapList({
           onSelect={setSelected}
           aspect={full ? winAspect : undefined}
           onExpand={onFull && !full ? expand : undefined}
+          numbered={!full}
         />
         <p className="maphint">
           {hint ?? 'Numbers match the list. Select a pin to preview an event.'}
