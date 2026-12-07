@@ -6,6 +6,8 @@ TAs sign in at https://illi-knows.web.app with an email and password instead of 
 | --- | --- |
 | `ta.admin@illi-knows.test` | admin, organizer, student: review queue, posting events, RSVPs |
 | `ta.student@illi-knows.test` | student: browsing, RSVPs, planner |
+| `demo.student1@illi-knows.test` | student, for the class demo |
+| `demo.student2@illi-knows.test` | student, for the class demo |
 
 The passwords are not in the repository. They live in `grader-logins.local.txt` (git-ignored) on the machine that made them.
 
